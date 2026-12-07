@@ -79,12 +79,13 @@ Other statuses: 400 bad_json, 403 forbidden, 410 ticket_invalid or ticket_expire
     handlers.ts  the logic of prepare, submit and sweep (testable, no network of its own)
     deps.ts      the real connections (Supabase service key, session, Storage)
     images.ts    the two-gate image check and rebuild
-    turnstile.ts, net.ts, crypto.ts, schemas.ts, email.ts
+    turnstile.ts, net.ts, crypto.ts, schemas.ts, email.ts (wording + hand-over to lib/email)
 
-The email sender is a placeholder: in development it prints the tracking
-link to the server console; in production it sends nothing (the request is
-still saved). Replace the body of defaultEmailSender in email.ts when a
-provider is chosen. The tracking page (/track/<token>) is not built yet.
+Email goes through lib/email, which hides the provider behind one interface.
+email.ts here only builds the intake wording and hands it over; see
+lib/email/README.md for the settings (EMAIL_PROVIDER and friends). A missing
+or failing provider never blocks a request: it is saved, the failure is
+logged as a short code, and the tracking link is simply not emailed.
 
 ## Tests
 

@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { INTAKE, readIntakeEnv } from "@/lib/intake/config";
 import { newToken } from "@/lib/intake/crypto";
-import { defaultEmailSender } from "@/lib/intake/email";
+import { trackingEmailSender } from "@/lib/intake/email";
 import type { IntakeDeps } from "@/lib/intake/handlers";
 import { verifyTurnstile } from "@/lib/intake/turnstile";
 
@@ -82,7 +82,7 @@ export function realDeps(): IntakeDeps {
       },
     },
 
-    sendEmail: defaultEmailSender(env.isProduction),
+    sendEmail: trackingEmailSender({ isProduction: env.isProduction }),
     newToken,
     newUuid: () => crypto.randomUUID(),
   };

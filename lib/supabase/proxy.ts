@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * data: every page and action re-checks next to the data (lib/auth/dal.ts).
  * Add new private areas here, for example "/admin".
  */
-const PRIVATE_PREFIXES = ["/dashboard"];
+const PRIVATE_PREFIXES = ["/dashboard", "/admin"];
 
 function isPrivate(pathname: string) {
   return PRIVATE_PREFIXES.some(
