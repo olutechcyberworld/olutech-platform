@@ -81,7 +81,10 @@ export function readIntakeEnv(
   if (isProduction && !header) {
     throw new Error("TRUSTED_IP_HEADER is required in production (see lib/intake/README.md)");
   }
-  const cap = Number(src.INTAKE_PENDING_CAP_BYTES ?? INTAKE.defaultPendingCapBytes);
+  // An empty or blank value counts as "not set" (otherwise Number("") is 0 and
+  // the holding-folder fuse would refuse every file ticket).
+  const capText = src.INTAKE_PENDING_CAP_BYTES?.trim();
+  const cap = capText ? Number(capText) : INTAKE.defaultPendingCapBytes;
   if (!Number.isFinite(cap) || cap < 0) {
     throw new Error("INTAKE_PENDING_CAP_BYTES must be a non-negative number");
   }

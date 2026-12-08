@@ -277,6 +277,11 @@ test("env: parses, lowercases the header name, demands the secrets", () => {
   }
   assert.throws(() => readIntakeEnv({ ...goodEnv, INTAKE_HMAC_SECRET: "short" }), /32/);
   assert.throws(() => readIntakeEnv({ ...goodEnv, INTAKE_PENDING_CAP_BYTES: "-1" }), /non-negative/);
+  // A blank cap must mean "use the default", never zero (zero would refuse every file ticket).
+  for (const blank of ["", "   "]) {
+    assert.equal(readIntakeEnv({ ...goodEnv, INTAKE_PENDING_CAP_BYTES: blank }).pendingCapBytes, 300 * 1024 * 1024);
+  }
+  assert.equal(readIntakeEnv({ ...goodEnv, INTAKE_PENDING_CAP_BYTES: "0" }).pendingCapBytes, 0);
   const dev = readIntakeEnv({ ...goodEnv, NODE_ENV: "development", TRUSTED_IP_HEADER: "" });
   assert.equal(dev.isProduction, false);
   assert.equal(dev.cronSecret, undefined);
