@@ -12,6 +12,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <Link href="/admin/requests" className="rounded px-1 py-1 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1f5fbf]">
               Requests
             </Link>
+            <Link href="/admin/projects" className="rounded px-1 py-1 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1f5fbf]">
+              Projects
+            </Link>
             <Link href="/admin/clients" className="rounded px-1 py-1 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1f5fbf]">
               Clients
             </Link>

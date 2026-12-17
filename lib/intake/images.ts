@@ -44,6 +44,8 @@ export type RebuildOptions = {
   maxPixels?: number;
   maxDimension?: number;
   maxOutputBytes?: number;
+  /** WebP quality of the first attempt (default 80); later attempts only go lower. */
+  quality?: number;
 };
 
 /**
@@ -60,6 +62,7 @@ export async function rebuildImage(
   const maxPixels = opts.maxPixels ?? INTAKE.maxInputPixels;
   const maxDim = opts.maxDimension ?? INTAKE.maxOutputDimension;
   const maxBytes = opts.maxOutputBytes ?? INTAKE.maxOutputBytesPerFile;
+  const q0 = Math.min(100, Math.max(40, Math.round(opts.quality ?? 80)));
 
   const kind = sniffType(input);
   if (!kind) throw new ImageRejected("type", "Not a JPEG, PNG or WebP image");
@@ -79,9 +82,9 @@ export async function rebuildImage(
   if ((meta.pages ?? 1) > 1) throw new ImageRejected("animated", "Animated images are not accepted");
 
   const attempts: Array<{ dim: number; quality: number }> = [
-    { dim: maxDim, quality: 80 },
-    { dim: Math.min(maxDim, 1600), quality: 65 },
-    { dim: Math.min(maxDim, 1200), quality: 50 },
+    { dim: maxDim, quality: q0 },
+    { dim: Math.min(maxDim, 1600), quality: Math.min(q0, 65) },
+    { dim: Math.min(maxDim, 1200), quality: Math.min(q0, 50) },
   ];
   for (const a of attempts) {
     try {

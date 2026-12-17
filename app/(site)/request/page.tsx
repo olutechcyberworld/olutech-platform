@@ -4,7 +4,7 @@ import { COPY } from "@/lib/intake/copy";
 import { RequestForm } from "./request-form";
 
 export const metadata: Metadata = {
-  title: `${COPY.title} | Olutech Cyberworld`,
+  title: COPY.title,
   description: COPY.intro,
 };
 

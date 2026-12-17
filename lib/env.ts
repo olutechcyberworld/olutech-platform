@@ -28,3 +28,8 @@ export function getSupabaseUrl(): string {
 export function getSupabasePublishableKey(): string {
   return required("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
 }
+
+/** The server (secret) key. Bypasses row-level security: use it only after an explicit authorisation check. */
+export function getSupabaseSecretKey(): string {
+  return required("SUPABASE_SECRET_KEY");
+}

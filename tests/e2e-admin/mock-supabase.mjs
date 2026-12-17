@@ -9,7 +9,19 @@ const clientRows = [
   { client_key: ACCOUNT_KEY, kind: "account", user_id: ACCOUNT_KEY, display_name: "Ada <b>Obi</b>", email: "ada@example.com", whatsapp: "+2348011111111", request_count: 2, open_count: 1, photo_count: 3, last_activity_at: "2026-12-03T09:00:00Z", first_seen_at: "2026-11-01T09:00:00Z", total_count: 2 },
   { client_key: GUEST_KEY, kind: "guest", user_id: null, display_name: "Walk In", email: "walkin@example.com", whatsapp: null, request_count: 1, open_count: 0, photo_count: 0, last_activity_at: "2026-12-01T09:00:00Z", first_seen_at: "2026-12-01T09:00:00Z", total_count: 2 },
 ];
-const log = { rest: [], rpc: [], sign: [] };
+const P1 = "5a1f7d2c-1111-4aaa-8bbb-000000000001", P2 = "5a1f7d2c-2222-4aaa-8bbb-000000000002", SV1 = "5a1f7d2c-3333-4aaa-8bbb-000000000003";
+const V1 = "6b2e8e3d-0000-4ccc-9ddd-0000000000a1", M1 = "6b2e8e3d-0000-4ccc-9ddd-0000000000a2", M2 = "6b2e8e3d-0000-4ccc-9ddd-0000000000a3";
+const P1ROW = { id: P1, slug: "smart-meter", title: "Smart <b>meter</b>", problem_summary: "Needed accuracy.", outcome_summary: "Reads energy use.", tags: ["ESP32", "IoT"], service_id: SV1, consent_basis: "own_work", consent_note: null, is_published: false, updated_at: "2026-12-05T09:00:00Z", created_at: "2026-12-01T09:00:00Z", slug_: "x" };
+const P2ROW = { ...P1ROW, id: P2, slug: "empty-one", title: "Empty one", tags: [], service_id: null, is_published: true, consent_basis: "legacy_client_permission", consent_note: "WhatsApp, 3 Dec 2026" };
+const M3 = "6b2e8e3d-0000-4ccc-9ddd-0000000000b1";
+const MEDIA2 = [{ id: M3, kind: "image", public_path: `${P2}/${M3}.webp`, video_url: null, caption: "Published picture", alt_text: null, sort_order: 1 }];
+const MEDIA1 = [
+  { id: V1, kind: "video", public_path: `${P1}/${V1}.webp`, video_url: "https://youtu.be/dQw4w9WgXcQ", caption: "Demo <i>clip</i>", alt_text: null, sort_order: 1 },
+  { id: M1, kind: "image", public_path: `${P1}/${M1}.webp`, video_url: null, caption: "Front view", alt_text: "Front of the meter", sort_order: 2 },
+  { id: M2, kind: "diagram", public_path: `${P1}/${M2}.webp`, video_url: null, caption: null, alt_text: null, sort_order: 3 },
+];
+let seq = 0;
+const log = { rest: [], rpc: [], sign: [], store: [], lists: [] };
 const subOf = (req) => {
   const t = (req.headers.authorization || "").replace(/^Bearer /, "");
   try { return JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()).sub; } catch { return null; }
@@ -25,7 +37,7 @@ http.createServer(async (req, res) => {
   const p = url.pathname;
   let body = ""; for await (const c of req) body += c;
   if (p === "/__log") { return send(res, 200, log); }
-  if (p === "/__reset") { log.rest = []; log.rpc = []; log.sign = []; return send(res, 200, {}); }
+  if (p === "/__reset") { log.rest = []; log.rpc = []; log.sign = []; log.store = []; log.lists = []; return send(res, 200, {}); }
   if (p === "/auth/v1/.well-known/jwks.json") return send(res, 200, { keys: [] });
   if (p === "/auth/v1/user") {
     const sub = subOf(req); if (!sub) return send(res, 401, { msg: "no" });
@@ -55,8 +67,21 @@ http.createServer(async (req, res) => {
   }
   if (p.startsWith("/rest/v1/")) {
     const table = p.split("/").pop(); const sub = subOf(req);
-    log.rest.push({ table, sub, query: decodeURIComponent(url.search) });
-    if (sub !== ADMIN) return send(res, 200, []);
+    log.rest.push({ seq: ++seq, table, sub, method: req.method, body: body ? (() => { try { return JSON.parse(body); } catch { return body; } })() : null, query: decodeURIComponent(url.search) });
+    if (sub !== ADMIN) {
+      // Like the real public policy: anyone can read the media of a PUBLISHED project (P2). Writes change nothing.
+      if (table === "project_media" && req.method === "GET" && url.searchParams.get("project_id") === `eq.${P2}`) {
+        const asObj = (req.headers.accept || "").includes("pgrst.object");
+        const hit = url.searchParams.get("id") ? MEDIA2.filter((m) => `eq.${m.id}` === url.searchParams.get("id")) : MEDIA2;
+        return asObj ? (hit.length ? send(res, 200, hit[0]) : send(res, 406, { code: "PGRST116", message: "none" })) : send(res, 200, hit);
+      }
+      if (table === "projects" && req.method === "GET" && url.searchParams.get("id") === `eq.${P2}`) {
+        const asObj2 = (req.headers.accept || "").includes("pgrst.object");
+        return asObj2 ? send(res, 200, P2ROW) : send(res, 200, [P2ROW]);
+      }
+      if (req.method !== "GET" && req.method !== "HEAD") return send(res, 204);
+      return send(res, 200, []);
+    }
     const idEq = url.searchParams.get("id");
     const reqEq = url.searchParams.get("request_id");
     const asObject = (req.headers.accept || "").includes("pgrst.object");
@@ -74,11 +99,42 @@ http.createServer(async (req, res) => {
       { id: "e1", kind: "created", actor_id: null, from_status: null, to_status: "new", note: null, created_at: "2026-12-01T09:00:00Z" },
       { id: "e2", kind: "status_change", actor_id: ADMIN, from_status: "new", to_status: "quoted", note: null, created_at: "2026-12-02T09:00:00Z" },
       { id: "e3", kind: "note", actor_id: ADMIN, from_status: null, to_status: null, note: "Sent quote <i>80,000</i>", created_at: "2026-12-02T09:00:01Z" }]);
+    if (table === "services") return send(res, 200, [{ id: SV1, name: "Firmware <i>build</i>" }]);
+    if (table === "projects") {
+      if (req.method !== "GET" && req.method !== "HEAD") return send(res, 204);
+      if (idEq) return out(idEq === `eq.${P1}` ? [P1ROW] : idEq === `eq.${P2}` ? [P2ROW] : []);
+      return send(res, 200, [{ ...P1ROW, project_media: [{ count: 3 }] }, { ...P2ROW, project_media: [{ count: 0 }] }]);
+    }
+    if (table === "project_media") {
+      const pid = url.searchParams.get("project_id");
+      if (req.method === "HEAD") return send(res, 200, undefined, { "content-range": `*/${pid === `eq.${P1}` ? 3 : 0}` });
+      if (req.method !== "GET") return send(res, req.method === "POST" ? 201 : 204);
+      const rows = pid === `eq.${P1}` ? MEDIA1 : pid === `eq.${P2}` ? MEDIA2 : [];
+      if (idEq) return out(rows.filter((m) => `eq.${m.id}` === idEq));
+      if (url.searchParams.get("kind") === "eq.video") return out(rows.filter((m) => m.kind === "video"));
+      return send(res, 200, rows);
+    }
+    if (table === "project_media_originals") return send(res, req.method === "GET" ? 200 : 204, req.method === "GET" ? [] : undefined);
     return send(res, 404, {});
   }
   if (p.startsWith("/storage/v1/object/sign/request-files/")) {
     log.sign.push({ path: decodeURIComponent(p.replace("/storage/v1/object/sign/request-files/", "")), sub: subOf(req), body });
     return send(res, 200, { signedURL: `/object/sign/request-files/${p.split("/request-files/")[1]}?token=abc` });
+  }
+  if (req.method === "POST" && /^\/storage\/v1\/object\/list\/portfolio-(private|public)$/.test(p)) {
+    const bucket = p.split("/").pop(); const prefix = (body ? JSON.parse(body) : {}).prefix ?? "";
+    log.lists.push({ bucket, prefix, sub: subOf(req) });
+    const files = bucket === "portfolio-public" && prefix === P2 ? [{ name: "stray.webp", id: "s1", created_at: "2026-12-01T00:00:00Z" }]
+      : bucket === "portfolio-private" && prefix === P1 ? [{ name: `${M1}.webp`, id: "m1", created_at: "2026-12-01T00:00:00Z" }] : [];
+    return send(res, 200, files);
+  }
+  if (p.startsWith("/storage/v1/object/sign/portfolio-private/")) {
+    log.sign.push({ path: decodeURIComponent(p.replace("/storage/v1/object/sign/portfolio-private/", "")), sub: subOf(req), body, bucket: "portfolio-private" });
+    return send(res, 200, { signedURL: `/object/sign/portfolio-private/${p.split("/portfolio-private/")[1]}?token=abc` });
+  }
+  if (req.method === "DELETE" && /^\/storage\/v1\/object\/portfolio-(private|public)$/.test(p)) {
+    log.store.push({ seq: ++seq, op: "remove", bucket: p.split("/").pop(), body: body ? JSON.parse(body) : null, sub: subOf(req) });
+    return send(res, 200, []);
   }
   send(res, 404, { path: p });
 }).listen(54399, "127.0.0.1", () => console.log("mock up"));

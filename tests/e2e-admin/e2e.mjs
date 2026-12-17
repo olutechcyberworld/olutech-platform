@@ -219,5 +219,247 @@ ok("forged Origin is refused and never reaches the database", r.status >= 400 &&
 r = await fetch(`${BASE}/admin/requests/${R1}`, { method: "PUT", redirect: "manual", headers: { cookie: adminC } });
 ok("other HTTP methods do not trigger anything", !(await log()).rpc.some((x) => x.name === "set_request_status"));
 
+
+// ======================= portfolio editor (admin) =======================
+const P1 = "5a1f7d2c-1111-4aaa-8bbb-000000000001", P2 = "5a1f7d2c-2222-4aaa-8bbb-000000000002";
+const V1 = "6b2e8e3d-0000-4ccc-9ddd-0000000000a1", M1 = "6b2e8e3d-0000-4ccc-9ddd-0000000000a2", M2 = "6b2e8e3d-0000-4ccc-9ddd-0000000000a3";
+const formsIn = (html) => html.match(/<form[\s\S]*?<\/form>/g) || [];
+const actionIdOf = (f) => (f.match(/name="(\$ACTION_ID_[^"]+)"/) || [])[1];
+const pickForm = (html, ...needles) => formsIn(html).find((f) => needles.every((n) => f.includes(n)));
+const postTo = (path, cookie, actionId, fields, origin = BASE) => {
+  const fd = new FormData(); fd.append(actionId, ""); for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  return fetch(BASE + path, { method: "POST", body: fd, redirect: "manual", headers: { ...(cookie ? { cookie } : {}), origin } });
+};
+const writes = (lg) => lg.rest.filter((x) => x.method && x.method !== "GET" && x.method !== "HEAD");
+
+// ---- signed out
+for (const path of ["/admin/projects", "/admin/projects/new", `/admin/projects/${P1}`]) {
+  const r0 = await get(path);
+  ok(`signed out ${path} redirects to sign-in`, r0.status === 307 && new URL(r0.headers.get("location")).pathname === "/login", `${r0.status}`);
+}
+{
+  const rm = await get(`/admin/projects/${P1}/media/${M1}`);
+  ok("signed out media route is turned away at the door (sign-in redirect), like the request photo route", rm.status === 307 && new URL(rm.headers.get("location")).pathname === "/login", `${rm.status}`);
+}
+
+// ---- signed in but not admin
+await reset();
+for (const path of ["/admin/projects", "/admin/projects/new", `/admin/projects/${P1}`]) {
+  const r1 = await get(path, clientC); const t1 = await r1.text();
+  ok(`non-admin ${path}: not-found page, no data`, /could not be found|404/i.test(t1) && !t1.includes("Smart") && !t1.includes("Olutech admin"), `${r1.status}`);
+}
+ok("non-admin media route is 404", (await get(`/admin/projects/${P1}/media/${M1}`, clientC)).status === 404);
+lg = await log();
+ok("non-admin never read projects or media, never got a signed link", !lg.rest.some((x) => ["projects", "project_media"].includes(x.table)) && lg.sign.length === 0, JSON.stringify(lg.rest.map((x) => x.table)));
+
+// ---- admin: list and new
+await reset();
+r = await get("/admin/projects", adminC); t = await r.text();
+ok("projects list 200 with chrome, rows and counts", r.status === 200 && t.includes("Olutech admin") && t.includes("Projects") && t.includes("Empty one") && t.includes(`/admin/projects/${P1}`));
+ok("project title is escaped, not rendered", t.includes("Smart &lt;b&gt;meter&lt;/b&gt;") && !t.includes("<b>meter</b>"));
+ok("list shows Draft and Published and counts", plain(t).includes("Draft") && plain(t).includes("Published") && /Pictures/.test(plain(t)) && /\b3\b/.test(plain(t)) && /\b0\b/.test(plain(t)));
+ok("list is not indexable", /noindex/.test(t) && /no-referrer/.test(t));
+lg = await log();
+ok("list ran under the admin's own session", lg.rest.filter((x) => x.table === "projects").every((x) => x.sub === ADMIN));
+
+r = await get("/admin/projects/new", adminC); t = await r.text();
+ok("new project page has the form", r.status === 200 && ["name=\"title\"", "name=\"slug\"", "name=\"outcome\"", "name=\"tags\"", "name=\"consentBasis\"", "name=\"consentNote\""].every((n) => t.includes(n)));
+ok("service name is escaped in the dropdown", t.includes("Firmware &lt;i&gt;build&lt;/i&gt;") && !t.includes("<i>build</i>"));
+ok("the order basis cannot be chosen by hand", !t.includes('value="order"'));
+
+// ---- admin: editor
+await reset();
+r = await get(`/admin/projects/${P1}`, adminC); t = await r.text();
+ok("editor 200", r.status === 200, String(r.status));
+ok("editor escapes the title and caption", t.includes("Smart &lt;b&gt;meter&lt;/b&gt;") && !t.includes("<b>meter</b>") && t.includes("Demo &lt;i&gt;clip&lt;/i&gt;") && !t.includes("<i>clip</i>"));
+ok("editor explains draft status", plain(t).includes("Draft") && plain(t).includes("not shown on the site"));
+ok("editor shows details, video, pictures and upload sections", ["Details", "Video", "Pictures", "Add a picture"].every((x) => plain(t).includes(x)));
+ok("thumbnails go through the admin-only media route", t.includes(`/admin/projects/${P1}/media/${M1}`) && t.includes(`/admin/projects/${P1}/media/${M2}`) && t.includes(`/admin/projects/${P1}/media/${V1}`));
+ok("video link shown, poster upload option enabled", t.includes("https://youtu.be/dQw4w9WgXcQ") && /<option value="poster"(?![^>]*disabled)/.test(t));
+ok("tags are joined for editing", t.includes("ESP32, IoT"));
+ok("no add-video form while a video exists", !pickForm(t, 'name="url"'));
+
+r = await get(`/admin/projects/${P1}?done=saved`, adminC); t = await r.text();
+ok("known done flash shows", plain(t).includes("Changes saved."));
+r = await get(`/admin/projects/${P1}?done=%3Cscript%3Ealert(1)%3C%2Fscript%3E&error=video_exists`, adminC); t = await r.text();
+ok("unknown flash text is never reflected; known error shows", !t.includes("<script>alert(1)") && plain(t).includes("already has a video"));
+
+r = await get(`/admin/projects/${P2}`, adminC); t = await r.text();
+ok("published legacy project: status, note, add-video form, poster option disabled", plain(t).includes("Published") && t.includes("WhatsApp, 3 Dec 2026") && !!pickForm(t, 'name="url"') && /<option value="poster"[^>]*disabled/.test(t));
+r = await get("/admin/projects/5a1f7d2c-9999-4aaa-8bbb-000000000009", adminC); t = await r.text();
+ok("unknown project id is a not-found page", /could not be found|404/i.test(t));
+r = await get("/admin/projects/not-a-uuid", adminC); t = await r.text();
+ok("bad project id is a not-found page", /could not be found|404/i.test(t));
+
+// ---- admin: media route
+await reset();
+r = await get(`/admin/projects/${P1}/media/${M1}`, adminC);
+lg = await log();
+ok("media route redirects to a short-lived signed link", r.status === 302 && (r.headers.get("location") || "").includes(`/object/sign/portfolio-private/${P1}/${M1}.webp`), `${r.status} ${r.headers.get("location")}`);
+ok("media link is not cached and sends no referrer", /no-store/.test(r.headers.get("cache-control") || "") && r.headers.get("referrer-policy") === "no-referrer");
+ok("signed link was requested under the admin's session for the right key", lg.sign.length === 1 && lg.sign[0].sub === ADMIN && lg.sign[0].path === `${P1}/${M1}.webp`, JSON.stringify(lg.sign));
+await reset();
+r = await get(`/admin/projects/${P2}/media/${M1}`, adminC);
+ok("a picture of another project is 404 and gets no link", r.status === 404 && (await log()).sign.length === 0, String(r.status));
+r = await get(`/admin/projects/${P1}/media/not-a-uuid`, adminC);
+ok("bad media id is 404", r.status === 404);
+
+// ---- admin: formsIn that change things
+r = await get(`/admin/projects/${P2}`, adminC); const p2html = await r.text();
+r = await get(`/admin/projects/${P1}`, adminC); const p1html = await r.text();
+const addForm = pickForm(p2html, 'name="url"'), addId = actionIdOf(addForm);
+const upForm = pickForm(p1html, 'name="dir"', 'value="up"', `value="${M1}"`), downForm = pickForm(p1html, 'name="dir"', 'value="down"', `value="${M1}"`);
+const downLast = pickForm(p1html, 'name="dir"', 'value="down"', `value="${M2}"`);
+const updForm = pickForm(p1html, 'name="caption"', `value="${M1}"`, 'name="kind"');
+const delForm = pickForm(p1html, `value="${M1}"`, "Yes, remove it");
+ok("the change formsIn carry action ids", [addForm, upForm, downForm, updForm, delForm].every(Boolean) && [addForm, downForm, updForm, delForm].every((f) => !!actionIdOf(f)));
+const addIdV = addId, downId = actionIdOf(downForm), updId = actionIdOf(updForm), delId = actionIdOf(delForm);
+
+// add video
+await reset();
+r = await postTo(`/admin/projects/${P2}`, adminC, addIdV, { id: P2, url: "https://youtu.be/dQw4w9WgXcQ", caption: "  Demo  " });
+lg = await log();
+let w = writes(lg).find((x) => x.table === "project_media");
+ok("add video: redirects with done=video", (r.headers.get("location") || "").endsWith(`/admin/projects/${P2}?done=video`), r.headers.get("location"));
+ok("add video: inserted a video row for this project, as the admin", !!w && w.method === "POST" && w.body.project_id === P2 && w.body.kind === "video" && w.body.video_url === "https://youtu.be/dQw4w9WgXcQ" && w.body.caption === "Demo" && w.sub === ADMIN, JSON.stringify(w));
+await reset();
+r = await postTo(`/admin/projects/${P2}`, adminC, addIdV, { id: P2, url: "https://vimeo.com/123", caption: "" });
+ok("add video: a non-YouTube link is refused, nothing written", (r.headers.get("location") || "").endsWith("error=video_invalid") && writes(await log()).length === 0, r.headers.get("location"));
+await reset();
+r = await postTo(`/admin/projects/${P2}`, adminC, addIdV, { id: "../x", url: "https://youtu.be/dQw4w9WgXcQ", caption: "" });
+ok("add video: a bad project id goes back to the list, nothing written", (r.headers.get("location") || "").endsWith("/admin/projects") && writes(await log()).length === 0, r.headers.get("location"));
+
+// move
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, downId, { id: P1, mediaId: M1, dir: "down" });
+lg = await log();
+const patches = writes(lg).filter((x) => x.table === "project_media" && x.method === "PATCH");
+ok("move later: renumbers the whole list with the two swapped", patches.length === 3 && patches.map((x) => x.body.sort_order).join() === "1,2,3" && patches[0].query.includes(V1) && patches[1].query.includes(M2) && patches[2].query.includes(M1), JSON.stringify(patches.map((x) => [x.query, x.body])));
+ok("move later: redirects with done=media", (r.headers.get("location") || "").endsWith("done=media"));
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, actionIdOf(downLast), { id: P1, mediaId: M2, dir: "down" });
+ok("move later on the last picture changes nothing", writes(await log()).length === 0 && (r.headers.get("location") || "").endsWith("done=media"));
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, downId, { id: P1, mediaId: M1, dir: "sideways" });
+ok("move with an invalid direction is refused, nothing written", writes(await log()).length === 0);
+
+// update details
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, updId, { id: P1, mediaId: M1, kind: "diagram", caption: "  New caption ", alt: "" });
+w = writes(await log()).find((x) => x.table === "project_media");
+ok("update details: patch has trimmed caption, null alt, new kind, scoped to this picture and project", !!w && w.method === "PATCH" && w.body.caption === "New caption" && w.body.alt_text === null && w.body.kind === "diagram" && w.query.includes(M1) && w.query.includes(P1), JSON.stringify(w));
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, updId, { id: P1, mediaId: M1, kind: "video", caption: "x", alt: "" });
+w = writes(await log()).find((x) => x.table === "project_media");
+ok("update details: a picture cannot be turned into a video", !!w && !("kind" in w.body), JSON.stringify(w));
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, updId, { id: P1, mediaId: M1, kind: "image", caption: "c".repeat(301), alt: "" });
+ok("update details: too long a caption is refused, nothing written", (r.headers.get("location") || "").endsWith("error=invalid") && writes(await log()).length === 0);
+
+// delete
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, delId, { id: P1, mediaId: M1 });
+lg = await log();
+const del = writes(lg).find((x) => x.table === "project_media" && x.method === "DELETE");
+ok("remove: deletes the row, scoped to this picture and project", !!del && del.query.includes(M1) && del.query.includes(P1), JSON.stringify(del));
+ok("remove: deletes the private master and any public copy", lg.store.length === 2 && lg.store.some((x) => x.bucket === "portfolio-private" && x.body.prefixes.includes(`${P1}/${M1}.webp`)) && lg.store.some((x) => x.bucket === "portfolio-public" && x.body.prefixes.includes(`${P1}/${M1}.webp`)), JSON.stringify(lg.store));
+ok("remove: redirects with done=removed", (r.headers.get("location") || "").endsWith("done=removed"), r.headers.get("location"));
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, delId, { id: P1, mediaId: "5a1f7d2c-0000-4aaa-8bbb-0000000000ff" });
+lg = await log();
+ok("remove: an unknown picture is not found, nothing deleted", (r.headers.get("location") || "").endsWith("error=not_found") && writes(lg).length === 0 && lg.store.length === 0, r.headers.get("location"));
+
+// who may post
+await reset();
+r = await postTo(`/admin/projects/${P1}`, clientC, delId, { id: P1, mediaId: M1 });
+lg = await log();
+ok("non-admin posting a delete is refused, nothing written or removed", (/could not be found|404/i.test(await r.text()) || r.status === 404) && writes(lg).length === 0 && lg.store.length === 0);
+await reset();
+{
+  const M3 = "6b2e8e3d-0000-4ccc-9ddd-0000000000b1";
+  r = await postTo(`/admin/projects/${P1}`, clientC, delId, { id: P2, mediaId: M3 });
+  lg = await log();
+  ok("non-admin cannot delete a PUBLISHED project's picture, even though they can read it: no write, no storage removal", writes(lg).length === 0 && lg.store.length === 0, JSON.stringify({ w: writes(lg).map((x) => x.method), s: lg.store }));
+}
+await reset();
+r = await postTo(`/admin/projects/${P2}`, clientC, addIdV, { id: P2, url: "https://youtu.be/dQw4w9WgXcQ", caption: "" });
+ok("non-admin adding a video is refused, nothing written", writes(await log()).length === 0);
+await reset();
+r = await postTo(`/admin/projects/${P1}`, null, delId, { id: P1, mediaId: M1 });
+lg = await log();
+ok("signed-out delete is turned away and does nothing", r.status === 307 && writes(lg).length === 0 && lg.store.length === 0, String(r.status));
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, delId, { id: P1, mediaId: M1 }, "http://evil.example");
+lg = await log();
+ok("forged Origin is refused, nothing written or removed", r.status >= 400 && writes(lg).length === 0 && lg.store.length === 0, String(r.status));
+
+
+// ======================= publishing: withdraw, delete, cleanup =======================
+r = await get(`/admin/projects/${P2}`, adminC); const pub2 = await r.text();
+r = await get(`/admin/projects/${P1}`, adminC); const drf1 = await r.text();
+const withdrawForm = pickForm(pub2, "Yes, withdraw it");
+const deleteProjForm = pickForm(drf1, "Yes, delete it for good");
+ok("published project shows Publishing, Rebuild button and a Withdraw form, and no Delete", plain(pub2).includes("Rebuild public copies") && !!withdrawForm && !pickForm(pub2, "Yes, delete it for good") && pub2.includes(`/portfolio/empty-one`));
+ok("draft project shows Publish button and a Delete form, and no Withdraw", plain(drf1).includes("Publish to the site") && !!deleteProjForm && !pickForm(drf1, "Yes, withdraw it"));
+const wdId = actionIdOf(withdrawForm), delProjId = actionIdOf(deleteProjForm);
+const M3 = "6b2e8e3d-0000-4ccc-9ddd-0000000000b1";
+
+await reset();
+r = await postTo(`/admin/projects/${P2}`, adminC, wdId, { id: P2 });
+lg = await log();
+const off = lg.rest.find((x) => x.table === "projects" && x.method === "PATCH");
+const gone = lg.store.filter((x) => x.bucket === "portfolio-public");
+ok("withdraw: switches the project off, as the admin, scoped to this project", !!off && off.body.is_published === false && off.query.includes(P2) && off.sub === ADMIN, JSON.stringify(off));
+ok("withdraw: public copies deleted, including a stray file found in the folder", gone.length === 1 && gone[0].body.prefixes.includes(`${P2}/${M3}.webp`) && gone[0].body.prefixes.includes(`${P2}/stray.webp`), JSON.stringify(gone));
+ok("withdraw: the project is switched off BEFORE any file is deleted", !!off && gone.length === 1 && off.seq < gone[0].seq, `${off && off.seq} vs ${gone[0] && gone[0].seq}`);
+ok("withdraw: private masters are not touched", lg.store.every((x) => x.bucket === "portfolio-public"));
+ok("withdraw: redirects with done=withdrawn", (r.headers.get("location") || "").endsWith("done=withdrawn"), r.headers.get("location"));
+
+await reset();
+r = await postTo(`/admin/projects/${P1}`, adminC, delProjId, { id: P1 });
+lg = await log();
+const delRow = lg.rest.find((x) => x.table === "projects" && x.method === "DELETE");
+const rmPriv = lg.store.find((x) => x.bucket === "portfolio-private");
+ok("delete project: deletes the row, scoped to this project", !!delRow && delRow.query.includes(P1) && delRow.sub === ADMIN, JSON.stringify(delRow));
+ok("delete project: removes the private master found in storage, after the row", !!rmPriv && rmPriv.body.prefixes.includes(`${P1}/${M1}.webp`) && delRow.seq < rmPriv.seq, JSON.stringify(rmPriv));
+ok("delete project: redirects to the list with done=deleted", (r.headers.get("location") || "").endsWith("/admin/projects?done=deleted"), r.headers.get("location"));
+r = await get("/admin/projects?done=deleted", adminC); t = await r.text();
+ok("list shows the deletion notice, and not a made-up one", plain(t).includes("Project deleted, with its pictures.") && !plain(await (await get("/admin/projects?done=%3Cb%3Ex", adminC)).text()).includes("<b>x"));
+
+await reset();
+r = await postTo(`/admin/projects/${P2}`, adminC, delProjId, { id: P2 });
+lg = await log();
+ok("delete project: a PUBLISHED project is refused, nothing deleted", (r.headers.get("location") || "").endsWith("error=is_published") && writes(lg).length === 0 && lg.store.length === 0, r.headers.get("location"));
+
+// who may withdraw or delete
+await reset();
+r = await postTo(`/admin/projects/${P2}`, clientC, wdId, { id: P2 });
+lg = await log();
+ok("non-admin cannot withdraw a PUBLISHED project (which they can read): nothing changed, nothing deleted", writes(lg).length === 0 && lg.store.length === 0, JSON.stringify({ w: writes(lg).map((x) => x.method + x.table), s: lg.store.length }));
+await reset();
+r = await postTo(`/admin/projects/${P1}`, clientC, delProjId, { id: P1 });
+lg = await log();
+ok("non-admin cannot delete a project: nothing changed, nothing deleted", writes(lg).length === 0 && lg.store.length === 0);
+await reset();
+r = await postTo(`/admin/projects/${P2}`, null, wdId, { id: P2 });
+lg = await log();
+ok("signed-out withdraw is turned away", r.status === 307 && writes(lg).length === 0 && lg.store.length === 0, String(r.status));
+await reset();
+r = await postTo(`/admin/projects/${P2}`, adminC, wdId, { id: P2 }, "http://evil.example");
+lg = await log();
+ok("forged Origin on withdraw is refused", r.status >= 400 && writes(lg).length === 0 && lg.store.length === 0, String(r.status));
+
+// the scheduled cleanup endpoint
+const sweep = (headers = {}, method = "POST") => fetch(`${BASE}/api/cron/portfolio-sweep`, { method, headers });
+ok("cleanup endpoint: no secret is refused", (await sweep()).status === 401);
+ok("cleanup endpoint: a wrong secret is refused", (await sweep({ authorization: "Bearer nope" })).status === 401);
+ok("cleanup endpoint: the right word without 'Bearer' is refused", (await sweep({ authorization: "e2e-cron-secret-0123456789" })).status === 401);
+await reset();
+r = await sweep({ authorization: "Bearer e2e-cron-secret-0123456789" }); t = await r.text();
+lg = await log();
+ok("cleanup endpoint: the right secret runs it and reports counts", r.status === 200 && /"failed":false/.test(t) && /"publicRemoved":0/.test(t) && !/secret|token|key/i.test(t.replace(/Removed/g, "")), `${r.status} ${t}`);
+ok("cleanup endpoint: it listed the buckets and read the picture rows", lg.lists.some((x) => x.bucket === "portfolio-public") && lg.lists.some((x) => x.bucket === "portfolio-private") && lg.rest.some((x) => x.table === "project_media"));
+ok("cleanup endpoint: GET works too (host schedulers differ) and is guarded the same way", (await sweep({}, "GET")).status === 401 && (await sweep({ authorization: "Bearer e2e-cron-secret-0123456789" }, "GET")).status === 200);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

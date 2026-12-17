@@ -9,7 +9,7 @@ import { TrackingCard } from "../tracking-card";
 
 // The address holds a private token: keep it out of search engines and out of Referer headers.
 export const metadata: Metadata = {
-  title: `${TRACK_COPY.title} | Olutech Cyberworld`,
+  title: TRACK_COPY.title,
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

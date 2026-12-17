@@ -23,7 +23,7 @@ process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_dummy";
 let render: any, screen: any, fireEvent: any, waitFor: any, cleanup: any, act: any, RequestForm: any;
 before(async () => {
   ({ render, screen, fireEvent, waitFor, cleanup, act } = await import("@testing-library/react"));
-  ({ RequestForm } = await import("@/app/request/request-form"));
+  ({ RequestForm } = await import("@/app/(site)/request/request-form"));
 });
 
 // ---- scripted network ----

@@ -1,26 +1,54 @@
 @import "tailwindcss";
 
+/* The whole application is light-only. Making `dark:` depend on a class that
+   nothing sets keeps the older admin and request pages from changing with the
+   visitor's system theme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Brand tokens. Green is sampled from the Olutech mark. */
+  --brand: #01a130;
+  --brand-deep: #007a29; /* buttons and links: 5.5:1 against white */
+  --ink: #0f2a1a;
+  --muted: #44594b;
+  --mint: #e8f4ec;
+  --line: #cfe3d6;
+  --paper: #ffffff;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-mint: var(--mint);
+  --color-line: var(--line);
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Sora Variable", "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--brand-deep);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+::selection {
+  background: var(--brand);
+  color: #fff;
 }
