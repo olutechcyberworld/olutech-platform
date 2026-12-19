@@ -16,11 +16,17 @@ function metadataBase(): URL {
 export const metadata: Metadata = {
   metadataBase: metadataBase(),
   title: {
-    default: "Olutech Cyberworld | Embedded systems and IoT project support",
-    template: "%s | Olutech Cyberworld",
+    default: "Olutech Digital Lab | Embedded systems and IoT engineering support",
+    template: "%s | Olutech Digital Lab",
   },
   description:
-    "Olutech Cyberworld helps individuals and groups design, build and document embedded, IoT and edge-AI projects, and explains them so you can stand behind your work.",
+    "Olutech Digital Lab, a service of Olutech DigitalHub, helps individuals, groups and small businesses with embedded and IoT firmware, circuits, debugging and prototypes, and explains the work so you can stand behind it.",
+  applicationName: "Olutech Digital Lab",
+  openGraph: {
+    siteName: "Olutech Digital Lab",
+    type: "website",
+    locale: "en_NG",
+  },
 };
 
 export const viewport: Viewport = {

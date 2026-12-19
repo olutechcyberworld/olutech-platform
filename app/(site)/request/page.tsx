@@ -1,23 +1,29 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { COPY } from "@/lib/intake/copy";
+import { PageHero } from "../_components/ui";
 import { RequestForm } from "./request-form";
 
 export const metadata: Metadata = {
   title: COPY.title,
   description: COPY.intro,
+  alternates: { canonical: "/request" },
 };
 
 // The page itself is static; the form reads the address bar and the visitor's
-// sign-in state in the browser, inside a Suspense boundary.
+// sign-in state in the browser, inside a Suspense boundary. The form keeps its own
+// (Tailwind) styling and sits in a card that carries the Digital Lab frame.
 export default function RequestPage() {
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-8 sm:py-12">
-      <h1 className="text-2xl font-semibold sm:text-3xl">{COPY.title}</h1>
-      <p className="mt-3">{COPY.intro}</p>
-      <Suspense fallback={<p className="mt-8 text-sm">Loading the form...</p>}>
-        <RequestForm />
-      </Suspense>
-    </main>
+    <>
+      <PageHero eyebrow="Start a request" title={COPY.title} lede={COPY.intro} />
+      <div className="form-wrap">
+        <div className="form-card">
+          <Suspense fallback={<p className="text-sm">Loading the form...</p>}>
+            <RequestForm />
+          </Suspense>
+        </div>
+      </div>
+    </>
   );
 }

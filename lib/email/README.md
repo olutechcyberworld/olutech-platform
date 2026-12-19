@@ -7,7 +7,7 @@ Application code sends email through one interface (`EmailProvider` in
                         unset: console in development, none in production
     EMAIL_FROM_ADDRESS  sender address on a domain verified with the provider
                         (required for resend and brevo)
-    EMAIL_FROM_NAME     optional, default "Olutech Cyberworld"
+    EMAIL_FROM_NAME     optional, default "Olutech Digital Lab"
     EMAIL_REPLY_TO      optional
     RESEND_API_KEY      needed only when EMAIL_PROVIDER=resend
     BREVO_API_KEY       needed only when EMAIL_PROVIDER=brevo

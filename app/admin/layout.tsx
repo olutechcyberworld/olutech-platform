@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 // The admin area is never indexed and never leaks its addresses in Referer headers.
 export const metadata: Metadata = {
-  title: "Admin | Olutech Cyberworld",
+  title: "Admin | Olutech Digital Lab",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

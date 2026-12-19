@@ -127,7 +127,14 @@ export function RequestForm() {
 
       try {
         const { data } = await publicClient().from("services").select("slug,name").order("sort_order");
-        if (alive && Array.isArray(data)) setServices(data as unknown as Service[]);
+        if (alive && Array.isArray(data)) {
+          const list = data as unknown as Service[];
+          setServices(list);
+          // A link such as /request?service=... can name a service that is not on the list
+          // (renamed, switched off, not yet added). Fall back to "Not sure yet" instead of
+          // sending a slug the server would refuse.
+          setFields((f) => (f.serviceSlug && !list.some((x) => x.slug === f.serviceSlug) ? { ...f, serviceSlug: "" } : f));
+        }
       } catch {
         /* the choice list is optional */
       }
@@ -335,7 +342,7 @@ export function RequestForm() {
       )}
 
       <p className={hint}>
-        {COPY.consentNotice} <a className="underline" href="/privacy">{COPY.privacyLink}</a>
+        {COPY.consentNotice} <a className="underline" href="/schedule#privacy">{COPY.privacyLink}</a>
       </p>
 
       <div aria-live="polite" className="min-h-6 text-sm">{statusText}</div>

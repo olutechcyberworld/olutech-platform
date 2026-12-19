@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Sign-in problem | Olutech Cyberworld",
+  title: "Sign-in problem | Olutech Digital Lab",
 };
 
 export default function AuthCodeErrorPage() {

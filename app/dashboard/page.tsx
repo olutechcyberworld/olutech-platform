@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: "Your dashboard | Olutech Cyberworld",
+  title: "Your dashboard | Olutech Digital Lab",
 };
 
 export default function DashboardPage() {

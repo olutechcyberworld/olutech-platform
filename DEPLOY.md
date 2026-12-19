@@ -85,3 +85,30 @@ price is on Netlify's pricing page.
 9. Weekly until stable: Netlify usage page, Supabase usage page.
 10. Rollback: Netlify keeps previous production deploys; publish the last good
     one from the Deploys page. A database migration is not undone by this.
+
+## Moving to lab.olutechworld.com (the Digital Lab rebrand)
+
+Patch 0017 renames the platform to Olutech Digital Lab, a service of Olutech
+DigitalHub. The code needs no setting change to run, but these settings follow the
+new address. Do them when the sub-domain is pointed at the site, in this order.
+
+1. Netlify: add `lab.olutechworld.com` as a domain alias and let it issue the
+   certificate. Then set `NEXT_PUBLIC_SITE_URL` to `https://lab.olutechworld.com`
+   and redeploy (it is fixed into the build).
+2. Supabase, Authentication, URL Configuration: Site URL
+   `https://lab.olutechworld.com`; add `https://lab.olutechworld.com/auth/callback`
+   to the redirect list and remove the old address once the switch is confirmed.
+3. Google Auth Platform: add `https://lab.olutechworld.com` as an authorised
+   JavaScript origin of the OAuth client. The redirect URI stays the Supabase
+   callback. The app name on the consent screen becomes Olutech Digital Lab.
+4. Cloudflare Turnstile: add `lab.olutechworld.com` to the hostnames of the widget.
+5. Email: the sender name defaults to Olutech Digital Lab. If `EMAIL_FROM_NAME` is
+   set in Netlify, change it there.
+6. Run `supabase/seed-services-catalogue.sql` once in the SQL editor of the project
+   named "embedded and iot platform". Until then the Services page shows the
+   catalogue from code, without prices, and request links open the form without a
+   service chosen.
+7. Keep `NEXT_PUBLIC_ALLOW_INDEXING` empty until the real launch.
+
+The watermark stays `olutechworld.com` (it names the brand, not one sub-domain),
+so published pictures do not need rebuilding.

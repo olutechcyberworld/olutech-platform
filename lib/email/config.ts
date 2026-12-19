@@ -14,7 +14,7 @@ export type EmailEnv = {
   timeoutMs: number;
 };
 
-const DEFAULT_FROM_NAME = "Olutech Cyberworld";
+const DEFAULT_FROM_NAME = "Olutech Digital Lab";
 
 function clean(src: Record<string, string | undefined>, name: string): string | undefined {
   const v = src[name]?.trim();
@@ -28,7 +28,7 @@ function clean(src: Record<string, string | undefined>, name: string): string | 
  *   EMAIL_PROVIDER      resend | brevo | console | none
  *                       (unset: console in development, none in production)
  *   EMAIL_FROM_ADDRESS  sender address on a domain verified with the provider
- *   EMAIL_FROM_NAME     optional display name (default Olutech Cyberworld)
+ *   EMAIL_FROM_NAME     optional display name (default Olutech Digital Lab)
  *   EMAIL_REPLY_TO      optional reply address
  *   RESEND_API_KEY      needed when EMAIL_PROVIDER=resend
  *   BREVO_API_KEY       needed when EMAIL_PROVIDER=brevo

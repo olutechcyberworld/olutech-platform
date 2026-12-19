@@ -1,9 +1,34 @@
 /** Wording and links shared by the public pages. */
 
 export const BRAND = {
-  name: "Olutech Cyberworld",
-  short: "Olutech",
-  hub: "Innovation Hub",
+  /** Public name of this platform. */
+  name: "Olutech Digital Lab",
+  short: "Digital Lab",
+  descriptor: "Engineering & IoT Solutions",
+  /** The umbrella business that runs the three services. */
+  umbrella: "Olutech DigitalHub",
+  legalName: "OLUTECH DIGITALHUB ENTERPRISES",
+  registration: "BN 10065354",
+  address: "14B, Oke-fomon Area, Ilorin, Kwara State",
+} as const;
+
+/**
+ * The master site and its general notices, and the two sister services. These
+ * are fixed brand addresses, not settings, so they do not move with
+ * NEXT_PUBLIC_SITE_URL.
+ */
+export const ROOT_SITE = "https://olutechworld.com";
+export const GENERAL_PRIVACY_URL = `${ROOT_SITE}/privacy`;
+export const GENERAL_TERMS_URL = `${ROOT_SITE}/terms`;
+
+export const SISTER_SERVICES = [
+  { name: "Olutech Digital Cafe", href: "https://cafe.olutechworld.com" },
+  { name: "Olutech Digital Research Desk", href: "https://research.olutechworld.com" },
+] as const;
+
+export const CONTACT = {
+  hello: "hello@olutechworld.com",
+  support: "support@olutechworld.com",
 } as const;
 
 export const NAV = [
@@ -13,10 +38,8 @@ export const NAV = [
   { href: "/about", label: "About" },
 ] as const;
 
-export const FOOTER_LINKS = [
-  { href: "/privacy", label: "Privacy notice" },
-  { href: "/terms", label: "Terms of service" },
-] as const;
+/** Where the privacy and terms wording for this service lives. */
+export const SCHEDULE_PATH = "/schedule";
 
 /**
  * WhatsApp chat link with a prepared first message. The number comes from
@@ -32,9 +55,4 @@ export function whatsappLink(message?: string): string | null {
   return `https://wa.me/${digits}${text}`;
 }
 
-export const WHATSAPP_GREETING =
-  "Hello Olutech, I would like to talk about a project.";
-
-/** Where the draft notices on the privacy and terms pages point. */
-export const CONTACT_NOTE =
-  "Use the request form or WhatsApp. A contact email will be added once the sending domain is set up.";
+export const WHATSAPP_GREETING = "Hello Olutech, I would like to talk about a project.";

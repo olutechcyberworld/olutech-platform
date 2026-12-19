@@ -3,7 +3,7 @@
  * provider never touches the words and new words never touch a provider.
  * The wording is part of the legal review (see lib/intake/copy.ts).
  */
-export const BRAND = "Olutech Cyberworld";
+export const BRAND = "Olutech Digital Lab";
 
 export type EmailContent = { subject: string; text: string; html: string };
 

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPublishedProjects } from "@/lib/site/projects";
 
-const PAGES = ["", "/services", "/portfolio", "/how-we-work", "/about", "/request", "/privacy", "/terms"];
+const PAGES = ["", "/services", "/portfolio", "/how-we-work", "/about", "/request", "/schedule"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/+$/, "");

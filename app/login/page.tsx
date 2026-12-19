@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/auth/dal";
 import { safeNextPath } from "@/lib/auth/safe-next";
 
 export const metadata: Metadata = {
-  title: "Sign in | Olutech Cyberworld",
+  title: "Sign in | Olutech Digital Lab",
 };
 
 type SearchParams = Promise<{ next?: string; error?: string }>;
@@ -19,7 +19,7 @@ export default function LoginPage({
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6 py-16">
       <h1 className="text-3xl font-semibold tracking-tight text-[#0e1317]">
-        Sign in to Olutech Cyberworld
+        Sign in to Olutech Digital Lab
       </h1>
       <p className="mt-3 max-w-prose text-base leading-7 text-[#3a464f]">
         Use your Google account to follow your request, see delivered work and
