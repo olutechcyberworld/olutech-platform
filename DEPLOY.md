@@ -112,3 +112,64 @@ new address. Do them when the sub-domain is pointed at the site, in this order.
 
 The watermark stays `olutechworld.com` (it names the brand, not one sub-domain),
 so published pictures do not need rebuilding.
+
+## Turning on the authenticator step (patch 0018)
+
+Admin and contributor accounts now need a 6-digit authenticator code after Google
+sign-in, and staff sessions are limited (15 minutes idle with an "Are you still there?" prompt, 1 hour in total with an authenticator re-check ten minutes before it ends).
+Do this in order. The last step locks the database to the new rule, so it must come
+last.
+
+1. Confirm `INTAKE_HMAC_SECRET` is set in Netlify and is at least 32 characters. The
+   session stamp is signed with it. Deploy the patch.
+2. Sign in as the admin. You are sent to `/auth/mfa`: scan the QR code with an
+   authenticator app, enter the code. You should land on `/admin`.
+3. While signed in, open `/auth/mfa?add=1` and add a second device (another phone, or
+   a second authenticator app). This is your protection against a lost phone.
+4. In the Supabase dashboard, Authentication settings, check that authenticator (TOTP)
+   enrolment and verification are enabled (they are by default).
+5. Sign out, sign in again, and confirm the sequence: Google, code, `/admin`.
+6. Run `0010_staff_second_factor.sql` in the SQL editor. It refuses to run if no admin
+   has a confirmed authenticator. Then run its check queries.
+7. Test the lock: in a private window sign in as the admin, stop at the code page, and
+   open `/admin/requests` in another tab. You must be sent back to the code page.
+8. When the project moves to Supabase Pro, set the session time-box (1 hour) and
+   inactivity timeout (15 minutes) in the Auth settings too.
+
+Recovery if the phone is lost is in `lib/auth/README.md`.
+
+## Email through Brevo
+
+The email layer is ready; it sends nothing until a provider is set. Do these in order.
+
+1. In Brevo, add `olutechworld.com` as a sending domain (Senders, domains and dedicated
+   IPs). Brevo shows three DNS records: a "Brevo code" (TXT, proves you own the
+   domain), a DKIM record (TXT, at `mail._domainkey`) and a DMARC record (TXT, at
+   `_dmarc`). The domain is on Cloudflare, so either let Brevo add them automatically by
+   logging in to Cloudflare from Brevo, or add them by hand in the Cloudflare DNS page.
+   If the domain already has a DMARC record, do not overwrite it blindly: keep the one
+   you have, or merge the reporting address. DNS can take up to 48 hours to be seen.
+2. When Brevo shows the domain as authenticated, create an API key (SMTP and API, API
+   keys). The key is a secret: it goes into the Netlify settings and your password
+   manager only, never into the repository or a chat.
+3. In Netlify, set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY=<the key>` and
+   `EMAIL_FROM_ADDRESS=hello@olutechworld.com` (an address on the authenticated domain),
+   optionally `EMAIL_FROM_NAME` (default: Olutech Digital Lab) and `EMAIL_REPLY_TO`.
+   Then deploy once, together with the other pending changes.
+4. Send yourself a test request from the live site and check that the tracking email
+   arrives, is not in spam, and its link opens the tracking page.
+
+## Closing requests after 7 days (migration 0011 and patch 0021)
+
+1. Run `0011_request_retention.sql` in the SQL editor of the project named "embedded
+   and iot platform", then its check queries (the third one lists what is due now).
+2. Deploy. The job starts in dry-run mode and only counts. Wait for a run (every six
+   hours; Netlify shows the function log) and read the `[retention]` line.
+3. Before switching it on: the live database holds test requests older than 7 days. Delete
+   the ones you do not want a notice sent about, or use addresses you own. Mark any real
+   request you are working on as accepted (that protects it).
+4. Set `RETENTION_DRY_RUN=false` in Netlify and redeploy (or trigger a new build). The
+   next run closes everything that is due and emails the addresses.
+5. Check the next log line: `deleted` should match the count you saw in the dry run, and
+   `failed` should be false.
+Details and the exact rules are in `lib/retention/README.md`.

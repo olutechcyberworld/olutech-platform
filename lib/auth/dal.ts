@@ -1,11 +1,14 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { isRole, type Role } from "@/lib/auth/policy";
 import { createClient } from "@/lib/supabase/server";
 
 export type CurrentUser = {
   id: string;
   email: string | null;
+  /** Authenticator assurance level of this session: "aal1" is Google only, "aal2" has passed a second factor. */
+  aal: string | null;
 };
 
 /**
@@ -28,7 +31,21 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   }
   const email =
     typeof data.claims.email === "string" ? data.claims.email : null;
-  return { id: data.claims.sub, email };
+  const aalClaim = (data.claims as Record<string, unknown>).aal;
+  return { id: data.claims.sub, email, aal: typeof aalClaim === "string" ? aalClaim : null };
+}
+
+/**
+ * The visitor's role, read from their own profile row (row-level security lets a
+ * person read only that row). Null when the row cannot be read, which every caller
+ * treats as "no special rights".
+ */
+export async function getRole(
+  db: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+): Promise<Role | null> {
+  const { data } = await db.from("profiles").select("role").eq("id", userId).maybeSingle<{ role: unknown }>();
+  return isRole(data?.role) ? data.role : null;
 }
 
 /** Like getCurrentUser, but sends signed-out visitors to the sign-in page. */

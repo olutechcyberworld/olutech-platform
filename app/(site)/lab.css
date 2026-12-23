@@ -358,33 +358,15 @@
   /* ---------- Header and navigation ---------- */
   .lab .brand img { block-size: 2.25rem; }
   .lab .brand-label { white-space: nowrap; }
-  .lab .site-menu a[aria-current="page"] { color: var(--deep); font-weight: 800; }
+  .lab .site-menu a[aria-current] { color: var(--deep); font-weight: 800; }
   .lab .menu-cta { margin-block-start: 0.35rem; padding-block-start: 0.35rem; border-block-start: 1px solid var(--rule); }
   .lab .menu-cta a { justify-content: center; background: var(--deep); color: #fff; }
   .lab .menu-cta a:hover { background: var(--deep-hover); color: #fff; }
   @media (min-width: 62em) {
     .lab .menu-cta { display: none; }
-    .lab .site-menu a[aria-current="page"]::after { transform: scaleX(1); }
+    .lab .site-menu a[aria-current]::after { transform: scaleX(1); }
   }
   .lab .button-whatsapp { background: var(--deep); }
-
-  /* ---------- Pause control (WCAG 2.2.2) ---------- */
-  .lab .motion-toggle { display: none; align-items: center; gap: 0.5rem; min-block-size: 2.75rem; padding: 0.4rem 1rem; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 999px; background: rgba(7, 42, 21, 0.4); color: #fff; font: 600 0.9375rem var(--display); cursor: pointer; }
-  .lab .motion-toggle:hover { background: rgba(7, 42, 21, 0.7); }
-  .lab .motion-toggle-light { border-color: rgba(255, 255, 255, 0.35); }
-  .lab .motion-toggle .motion-glyph { inline-size: 0.7rem; block-size: 0.8rem; border-inline: 3px solid currentColor; }
-  .lab .motion-toggle[data-paused] .motion-glyph { inline-size: 0; block-size: 0; border-inline: 0; border-block: 0.4rem solid transparent; border-inline-start: 0.7rem solid currentColor; }
-  @media (prefers-reduced-motion: no-preference) {
-    .lab .motion-toggle { display: inline-flex; }
-  }
-  .lab[data-paused] .orbit,
-  .lab[data-paused] .sat-card,
-  .lab[data-paused] .pulse,
-  .lab[data-paused] .hero-bg span,
-  .lab[data-paused] .page-hero .hero-bg span,
-  .lab[data-paused] .closing { animation-play-state: paused; }
-  .lab[data-paused] .caret { animation: none; }
-  .lab .hero-controls { margin-block-start: 1.25rem; }
 
   /* ---------- Four-way hub: wider grid for four service groups ---------- */
   .lab .flip-grid { grid-template-columns: 1fr; }
@@ -495,8 +477,6 @@
   /* ---------- Straight-talk grid icons and footer ---------- */
   .lab .site-footer .footer-family { margin-block-start: 0.75rem; font-size: 0.9375rem; }
   .lab .site-footer .footer-sub { margin-block-start: 0.35rem; color: var(--pale); font-size: 0.9375rem; max-inline-size: 22rem; }
-  .lab .footer-motion { margin-block-start: 1.25rem; display: flex; justify-content: center; }
-  .lab .footer-motion .motion-toggle { border-color: rgba(255, 255, 255, 0.35); }
 
   /* ---------- Not found ---------- */
   .lab .center-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block-start: 1.75rem; }

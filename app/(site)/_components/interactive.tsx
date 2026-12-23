@@ -1,88 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ALL_CATALOGUE_SERVICES, FINDER_JOBS, GROUP_BY_KEY, groupOfSlug } from "@/lib/site/catalogue";
-
-/* ---------- Pause control ----------
-   Continuous motion that starts by itself and lasts longer than five seconds needs a
-   visible way to stop it (WCAG 2.2.2). The state lives on the .lab wrapper as a
-   data-paused attribute, which the stylesheet reads, and a window event tells the
-   components that need to react (the typewriter and the buttons). Nothing is stored. */
-
-const MOTION_EVENT = "lab-motion";
-
-function shellElement(): HTMLElement | null {
-  return typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".lab");
-}
-function subscribe(callback: () => void) {
-  window.addEventListener(MOTION_EVENT, callback);
-  return () => window.removeEventListener(MOTION_EVENT, callback);
-}
-const readPaused = () => shellElement()?.hasAttribute("data-paused") ?? false;
-
-export function usePaused(): boolean {
-  return useSyncExternalStore(subscribe, readPaused, () => false);
-}
-
-export function MotionToggle({ className = "" }: { className?: string }) {
-  const paused = usePaused();
-  const toggle = () => {
-    shellElement()?.toggleAttribute("data-paused");
-    window.dispatchEvent(new Event(MOTION_EVENT));
-  };
-  // The label changes between "Pause" and "Play", so aria-pressed is not used as well.
-  return (
-    <button
-      type="button"
-      className={`motion-toggle ${className}`.trim()}
-      data-paused={paused ? "" : undefined}
-      onClick={toggle}
-    >
-      <span className="motion-glyph" aria-hidden="true" />
-      {paused ? "Play animations" : "Pause animations"}
-    </button>
-  );
-}
 
 /* ---------- Typewriter ----------
    Types a phrase, holds it, deletes it, then types the next one. The first phrase is
-   rendered in full on the server, so the page reads correctly without JavaScript, for
-   visitors who ask for reduced motion (the loop never starts) and while paused (the
-   current phrase is shown in full). The animated span is hidden from assistive
-   technology; a visually hidden sentence carries the full meaning once. */
+   rendered in full on the server, so the page reads correctly without JavaScript and
+   for visitors who ask for reduced motion (the loop never starts). The animated span is
+   hidden from assistive technology; a visually hidden sentence carries the full meaning
+   once. */
 
 export function Typewriter({ prefix, phrases, summary }: { prefix: string; phrases: string[]; summary: string }) {
-  const [pos, setPos] = useState({ index: 0, length: phrases[0].length });
-  const posRef = useRef(pos);
-  const paused = usePaused();
+  const [text, setText] = useState(phrases[0]);
 
   useEffect(() => {
-    if (paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let timer: ReturnType<typeof setTimeout>;
+    let index = 0;
+    let length = phrases[0].length;
     let deleting = true;
-    const move = (index: number, length: number) => {
-      posRef.current = { index, length };
-      setPos({ index, length });
-    };
 
     const tick = () => {
-      const { index } = posRef.current;
-      let { length } = posRef.current;
+      const phrase = phrases[index];
       if (deleting) {
         length -= 1;
+        setText(phrase.slice(0, Math.max(length, 0)));
         if (length <= 0) {
           deleting = false;
-          move((index + 1) % phrases.length, 0);
+          index = (index + 1) % phrases.length;
           timer = setTimeout(tick, 320);
           return;
         }
-        move(index, length);
         timer = setTimeout(tick, 32);
       } else {
         length += 1;
-        move(index, length);
-        if (length >= phrases[index].length) {
+        setText(phrase.slice(0, length));
+        if (length >= phrase.length) {
           deleting = true;
           timer = setTimeout(tick, 1900);
           return;
@@ -91,16 +45,9 @@ export function Typewriter({ prefix, phrases, summary }: { prefix: string; phras
       }
     };
 
-    // Resume from whatever is on screen: a full phrase is held, then deleted.
     timer = setTimeout(tick, 2200);
     return () => clearTimeout(timer);
-    // phrases is a module constant, so the loop restarts only when the pause state changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused]);
-
-  // While paused, or if the loop was stopped mid-word, show the whole current phrase.
-  const phrase = phrases[pos.index];
-  const text = paused ? phrase : phrase.slice(0, pos.length);
+  }, [phrases]);
 
   return (
     <>

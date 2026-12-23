@@ -61,7 +61,7 @@ test("the schedule has the two sections the footer and request form link to", ()
   const text = SCHEDULE.flatMap((s) => s.items.map((i) => i.text)).join(" ");
   assert.match(text, /50 percent deposit/);
   assert.match(text, /within 14 days after delivery/);
-  assert.match(text, /6 months/);
+  assert.match(text, /7 days/);
   assert.match(text, /deleted after 48 hours/);
 });
 

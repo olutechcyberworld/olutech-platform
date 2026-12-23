@@ -3,9 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CATALOGUE } from "@/lib/site/catalogue";
-import { BRAND, CONTACT, SCHEDULE_PATH, whatsappLink } from "@/lib/site/config";
+import { BRAND, CONTACT, ROOT_SITE, SCHEDULE_PATH, SISTER_SERVICES, whatsappLink } from "@/lib/site/config";
 import { getPublishedProjects } from "@/lib/site/projects";
-import { FlipCard, MotionToggle, ServiceFinder, Typewriter } from "./_components/interactive";
+import { FlipCard, ServiceFinder, Typewriter } from "./_components/interactive";
 import { Icon } from "./_components/icons";
 import { ProjectCard } from "./_components/project-card";
 import { HeroBackdrop, SectionHead, delay } from "./_components/ui";
@@ -118,6 +118,10 @@ const faqs = [
     a: "Yes, as build support, documentation and explanation. Check your institution's rules on outside help first, use the walkthrough to present the work in your own words, and describe truthfully who did what.",
   },
   {
+    q: "What if I want something extra later?",
+    a: "Work outside the agreed scope is quoted before it begins, so nothing is added to your bill without your agreement.",
+  },
+  {
     q: "What if something fails after delivery?",
     a: "We correct, without charge, a defect in our work reported within 14 days after delivery. Further help is quoted. This does not limit your rights under consumer protection law.",
   },
@@ -222,9 +226,6 @@ export default function Home() {
               <li>Manuals and walkthrough</li>
               <li>Remote first</li>
             </ul>
-            <div className="hero-controls">
-              <MotionToggle />
-            </div>
           </div>
 
           <div className="stage" role="group" aria-label="The four kinds of help around the lab">
@@ -302,6 +303,11 @@ export default function Home() {
               </li>
             ))}
           </ul>
+          <p className="section-more">
+            <Link className="text-link" href="/services">
+              See every service, with what each one needs from you
+            </Link>
+          </p>
         </div>
       </section>
 
@@ -414,6 +420,38 @@ export default function Home() {
       <Suspense fallback={null}>
         <RecentBuilds />
       </Suspense>
+
+      {/* ABOUT */}
+      <section className="section" id="about" aria-labelledby="about-title">
+        <div className="wrap">
+          <SectionHead eyebrow="About" title={`About ${BRAND.name}`} titleId="about-title">
+            <p>
+              The engineering service of <a href={ROOT_SITE}>{BRAND.umbrella}</a>, built around projects that have to work
+              and be understood.
+            </p>
+          </SectionHead>
+          <div className="two-col" data-reveal style={delay(1)}>
+            <div>
+              <h3>Who we are</h3>
+              <p>
+                {BRAND.name} works on embedded systems, IoT and the circuits and documentation around them. It is one of
+                the three services of {BRAND.umbrella}, a registered business in Ilorin, Kwara State, Nigeria (
+                {BRAND.legalName}, {BRAND.registration}). The other two are{" "}
+                <a href={SISTER_SERVICES[0].href}>{SISTER_SERVICES[0].name}</a> and{" "}
+                <a href={SISTER_SERVICES[1].href}>{SISTER_SERVICES[1].name}</a>.
+              </p>
+            </div>
+            <div>
+              <h3>How we think about the work</h3>
+              <p>
+                A project is only finished when the person who owns it can explain it. That is why a job ends with the
+                manuals and walkthrough listed in the quote, why most of the work is delivered remotely by email and
+                WhatsApp, and why the public showcase stays anonymised and limited to what is safe to show.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* FAQ + CONTACT */}
       <section className="section section-chalk" id="faq" aria-labelledby="faq-title">

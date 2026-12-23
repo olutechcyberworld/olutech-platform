@@ -39,7 +39,7 @@ export const SCHEDULE: ScheduleSection[] = [
       },
       {
         lead: "Retention.",
-        text: "A request that does not become an order is deleted after 6 months, unless it is needed for a legal claim. For an order, we keep the record of what was agreed and delivered, including shared files, and your display permission history for 6 years. Upload tickets and anti-abuse counters are deleted after 48 hours, and unfinished uploads are cleared hourly. Lab work is not deleted on the short schedule used by our other services.",
+        text: "A request that does not become an order is closed and deleted after 7 days, unless it is needed for a legal claim, and we email you when that happens. For an order, we keep the record of what was agreed and delivered, including shared files, and your display permission history for 6 years. Upload tickets and anti-abuse counters are deleted after 48 hours, and unfinished uploads are cleared hourly. Lab work is not deleted on the short schedule used by our other services.",
       },
       {
         lead: "Public display.",

@@ -23,7 +23,7 @@ export function LabShell({ children }: { children: ReactNode }) {
       <MotionEffects />
       {/* Without JavaScript the flip cards cannot flip, so show both faces stacked. */}
       <noscript>
-        <style>{`.lab .flip-inner{transform:none!important;display:block}.lab .face{grid-area:auto;backface-visibility:visible;-webkit-backface-visibility:visible;transform:none!important}.lab .face-front{border-radius:1.25rem 1.25rem 0 0}.lab .face-back{border-radius:0 0 1.25rem 1.25rem}.lab .flip-toggle,.lab .flip-hint,.lab .motion-toggle{display:none!important}`}</style>
+        <style>{`.lab .flip-inner{transform:none!important;display:block}.lab .face{grid-area:auto;backface-visibility:visible;-webkit-backface-visibility:visible;transform:none!important}.lab .face-front{border-radius:1.25rem 1.25rem 0 0}.lab .face-back{border-radius:0 0 1.25rem 1.25rem}.lab .flip-toggle,.lab .flip-hint{display:none!important}`}</style>
       </noscript>
       <SiteHeader />
       <main id="content" className="shell-main" tabIndex={-1}>

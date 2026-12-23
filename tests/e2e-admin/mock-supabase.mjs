@@ -1,6 +1,9 @@
 // A tiny fake of the Supabase endpoints the admin desk uses. Test use only.
 import http from "node:http";
 const ADMIN = "aaaaaaaa-0000-4000-8000-000000000001";
+// A second admin who already has a confirmed authenticator, and a contributor.
+const ADMIN2 = "aaaaaaaa-0000-4000-8000-000000000009", CONTRIB = "bbbbbbbb-0000-4000-8000-000000000002";
+const FACTOR = "f0f0f0f0-0000-4000-8000-000000000001";
 const R1 = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const A1 = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const ACCOUNT_KEY = "dddddddd-0000-4000-8000-000000000003";
@@ -26,6 +29,10 @@ const subOf = (req) => {
   const t = (req.headers.authorization || "").replace(/^Bearer /, "");
   try { return JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()).sub; } catch { return null; }
 };
+const aalOf = (req) => {
+  const t = (req.headers.authorization || "").replace(/^Bearer /, "");
+  try { return JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()).aal ?? null; } catch { return null; }
+};
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, { "content-type": "application/json", ...headers });
   res.end(body === undefined ? "" : JSON.stringify(body));
@@ -41,12 +48,18 @@ http.createServer(async (req, res) => {
   if (p === "/auth/v1/.well-known/jwks.json") return send(res, 200, { keys: [] });
   if (p === "/auth/v1/user") {
     const sub = subOf(req); if (!sub) return send(res, 401, { msg: "no" });
-    return send(res, 200, { id: sub, aud: "authenticated", role: "authenticated", email: sub === ADMIN ? "admin@x.test" : "client@x.test", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" });
+    return send(res, 200, { id: sub, aud: "authenticated", role: "authenticated", email: sub === ADMIN ? "admin@x.test" : "client@x.test", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z", factors: sub === ADMIN2 ? [{ id: FACTOR, friendly_name: "Phone", factor_type: "totp", status: "verified", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" }] : [] });
   }
   if (p.startsWith("/rest/v1/rpc/")) {
     const name = p.split("/").pop(); const sub = subOf(req);
     log.rpc.push({ name, sub, body: body ? JSON.parse(body) : null });
-    if (name === "is_admin") return send(res, 200, sub === ADMIN);
+    // Like the real function after migration 0010: the admin role AND a second-factor session (aal2).
+    if (name === "is_admin") return send(res, 200, (sub === ADMIN || sub === ADMIN2) && aalOf(req) === "aal2");
+    if (name === "retention_candidates") return send(res, 200, [
+      { request_id: "11111111-1111-4111-8111-111111111111", contact_email: "someone@x.test", contact_name: "Someone", status: "new", created_at: "2026-12-01T00:00:00Z", notified_at: null },
+      { request_id: "22222222-2222-4222-8222-222222222222", contact_email: "spam@x.test", contact_name: "Spammer", status: "spam", created_at: "2026-12-01T00:00:00Z", notified_at: null },
+    ]);
+    if (name === "retention_mark_notified" || name === "retention_delete_request") return send(res, 200, name === "retention_mark_notified" ? true : []);
     if (name === "admin_request_overview") return send(res, 200, [{ total_count: 8, new_count: 1, reviewing_count: 2, quoted_count: 2, accepted_count: 1, declined_count: 1, spam_count: 1, needs_reply_count: 1, stale_quote_count: 1 }]);
     if (name === "admin_client_directory") {
       const a = body ? JSON.parse(body) : {};
@@ -68,6 +81,10 @@ http.createServer(async (req, res) => {
   if (p.startsWith("/rest/v1/")) {
     const table = p.split("/").pop(); const sub = subOf(req);
     log.rest.push({ seq: ++seq, table, sub, method: req.method, body: body ? (() => { try { return JSON.parse(body); } catch { return body; } })() : null, query: decodeURIComponent(url.search) });
+    if (table === "profiles") {
+      const role = sub === ADMIN || sub === ADMIN2 ? "admin" : sub === CONTRIB ? "contributor" : "client";
+      return (req.headers.accept || "").includes("pgrst.object") ? send(res, 200, { role }) : send(res, 200, [{ role }]);
+    }
     if (sub !== ADMIN) {
       // Like the real public policy: anyone can read the media of a PUBLISHED project (P2). Writes change nothing.
       if (table === "project_media" && req.method === "GET" && url.searchParams.get("project_id") === `eq.${P2}`) {

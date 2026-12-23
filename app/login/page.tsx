@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { signInWithGoogle } from "@/app/auth/actions";
-import { getCurrentUser } from "@/lib/auth/dal";
+import { getCurrentUser, getRole } from "@/lib/auth/dal";
+import { postSignInPath } from "@/lib/auth/policy";
 import { safeNextPath } from "@/lib/auth/safe-next";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Sign in | Olutech Digital Lab",
 };
 
-type SearchParams = Promise<{ next?: string; error?: string }>;
+type SearchParams = Promise<{ next?: string; error?: string; reason?: string }>;
 
 export default function LoginPage({
   searchParams,
@@ -34,16 +36,30 @@ export default function LoginPage({
 }
 
 async function SignInPanel({ searchParams }: { searchParams: SearchParams }) {
-  const { next, error } = await searchParams;
+  const { next, error, reason } = await searchParams;
   const destination = safeNextPath(next);
 
-  // Already signed in: skip the form.
-  if (await getCurrentUser()) {
-    redirect(destination);
+  // Already signed in: skip the form. Staff go to their own home, after the
+  // authenticator step if they have not passed it yet. Not when the visitor was just
+  // sent here because their session was refused (reason=session): skipping the form
+  // would send them straight back to the page that refused them, in a loop. They
+  // sign in again instead, which also starts a fresh session stamp.
+  const user = await getCurrentUser();
+  if (user && reason !== "session") {
+    const role = await getRole(await createClient(), user.id);
+    redirect(postSignInPath(role, next, user.aal));
   }
 
   return (
     <div className="mt-8">
+      {reason === "session" && (
+        <p
+          role="status"
+          className="mb-4 border-l-4 border-[#1f5fbf] bg-[#eaf1fb] px-4 py-3 text-sm text-[#14336b]"
+        >
+          Your session ended to keep the account safe. Sign in again to continue.
+        </p>
+      )}
       {error === "signin_failed" && (
         <p
           role="alert"

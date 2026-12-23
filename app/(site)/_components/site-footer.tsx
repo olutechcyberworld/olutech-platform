@@ -11,7 +11,6 @@ import {
   SISTER_SERVICES,
   whatsappLink,
 } from "@/lib/site/config";
-import { MotionToggle } from "./interactive";
 
 export function SiteFooter() {
   const wa = whatsappLink("Hello Olutech, I would like to talk about a project.");
@@ -38,7 +37,10 @@ export function SiteFooter() {
             <h2 className="footer-title">Information</h2>
             <ul>
               <li>
-                <Link href="/how-we-work">How we work</Link>
+                <Link href="/#how-it-works">How it works</Link>
+              </li>
+              <li>
+                <Link href="/#about">About</Link>
               </li>
               <li>
                 <Link href={`${SCHEDULE_PATH}#privacy`}>Lab privacy schedule</Link>
@@ -93,9 +95,6 @@ export function SiteFooter() {
           <p className="legal-line">
             &copy; 2026 {BRAND.legalName} ({BRAND.registration})
           </p>
-          <div className="footer-motion">
-            <MotionToggle className="motion-toggle-light" />
-          </div>
         </div>
       </div>
     </footer>

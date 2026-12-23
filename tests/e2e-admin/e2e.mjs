@@ -7,14 +7,21 @@ const BASE = process.env.E2E_BASE ?? "http://localhost:3101", MOCK = "http://127
 const ADMIN = "aaaaaaaa-0000-4000-8000-000000000001", CLIENT = "cccccccc-0000-4000-8000-000000000002";
 const R1 = "0f8fad5b-d9cb-469f-a165-70867728950e", A1 = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const ACCOUNT_KEY = "dddddddd-0000-4000-8000-000000000003", GUEST_KEY = "guest-ab12cd34ab12cd34ab12cd34ab12cd34";
+import { createHmac } from "node:crypto";
+const ADMIN2 = "aaaaaaaa-0000-4000-8000-000000000009", CONTRIB = "bbbbbbbb-0000-4000-8000-000000000002";
+const SECRET = "a".repeat(40); // INTAKE_HMAC_SECRET as set in run.sh
+const NOW = () => Math.floor(Date.now() / 1000);
+const stamp = (role, started, seen) => `olu_session=v1.${role}.${started}.${seen}.` + createHmac("sha256", SECRET).update(`olu-session:v1:${role}:${started}:${seen}`).digest("hex");
 const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
-function cookieFor(sub, email) {
+function cookieFor(sub, email, aal = "aal2") {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  const jwt = [b64({ alg: "HS256", typ: "JWT" }), b64({ sub, email, role: "authenticated", aud: "authenticated", exp, iat: exp - 60 }), "sig"].join(".");
+  const jwt = [b64({ alg: "HS256", typ: "JWT" }), b64({ sub, email, role: "authenticated", aud: "authenticated", aal, exp, iat: exp - 60 }), "sig"].join(".");
   const session = { access_token: jwt, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r", user: { id: sub, email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" } };
   return `sb-127-auth-token=base64-${b64(session)}`;
 }
-const adminC = cookieFor(ADMIN, "admin@x.test"), clientC = cookieFor(CLIENT, "client@x.test");
+// A normal admin session: Google plus authenticator (aal2), signed in ten minutes ago, seen half a minute ago.
+const adminCookie = (aal = "aal2", st = stamp("admin", NOW() - 600, NOW() - 30), sub = ADMIN) => cookieFor(sub, "admin@x.test", aal) + (st ? "; " + st : "");
+const adminC = adminCookie(), clientC = cookieFor(CLIENT, "client@x.test", "aal1") + "; " + stamp("client", NOW() - 600, NOW() - 30);
 let pass = 0, fail = 0;
 const ok = (n, c, d = "") => {
   if (c) pass++;
@@ -37,6 +44,7 @@ await reset();
 for (const path of ["/admin/requests", `/admin/requests/${R1}`]) {
   const r = await get(path, clientC); const t = await r.text();
   ok(`non-admin ${path}: not-found page`, /could not be found|404/i.test(t), `${r.status}`);
+  ok(`non-admin ${path}: the session prompts are not even in the page`, !t.includes("Are you still there") && !t.includes("Confirm it is still you"));
   ok(`non-admin ${path}: no admin chrome or data`, !t.includes("Olutech admin") && !t.includes("Ada") && !t.includes("Sign out"));
 }
 for (const path of ["/admin/clients", `/admin/clients/${ACCOUNT_KEY}`]) {
@@ -460,6 +468,162 @@ lg = await log();
 ok("cleanup endpoint: the right secret runs it and reports counts", r.status === 200 && /"failed":false/.test(t) && /"publicRemoved":0/.test(t) && !/secret|token|key/i.test(t.replace(/Removed/g, "")), `${r.status} ${t}`);
 ok("cleanup endpoint: it listed the buckets and read the picture rows", lg.lists.some((x) => x.bucket === "portfolio-public") && lg.lists.some((x) => x.bucket === "portfolio-private") && lg.rest.some((x) => x.table === "project_media"));
 ok("cleanup endpoint: GET works too (host schedulers differ) and is guarded the same way", (await sweep({}, "GET")).status === 401 && (await sweep({ authorization: "Bearer e2e-cron-secret-0123456789" }, "GET")).status === 200);
+
+// ---- staff sign-in rules: second factor, session limits, role routing
+{
+  // Where a response sends the visitor. A redirect made before streaming starts is a 307 with a
+  // Location header; one made inside a streamed page (Suspense) is a 200 whose first element is
+  // a refresh instruction. Both are real redirects, and the second carries no page data.
+  const dest = async (res) => {
+    const h = res.headers.get("location"); if (h) return h;
+    const body = await res.text();
+    const m = body.match(/http-equiv="refresh"[^>]*content="\d+;\s*url=([^"]+)"/i) || body.match(/NEXT_REDIRECT;(?:replace|push);([^;"\\]+)/);
+    return m ? m[1].replace(/&amp;/g, "&") : "";
+  };
+  const path = (d) => { try { return new URL(d, "http://x").pathname; } catch { return d; } };
+  const dataReads = async () => { const l = await log(); return l.rest.filter((x) => x.table === "requests").length + l.rpc.filter((x) => x.name.startsWith("admin_")).length; };
+  const stampSet = (res) => (res.headers.getSetCookie?.() || []).find((c) => c.startsWith("olu_session="));
+  let d;
+
+  // Google-only admin (aal1): sent to the authenticator step, and no data is read.
+  await reset();
+  d = await dest(await get("/admin/requests", adminCookie("aal1")));
+  ok("admin without second factor is sent to the authenticator step", d.includes("/auth/mfa?next=%2Fadmin%2Frequests"), d);
+  d = await dest(await get(`/admin/requests/${R1}`, adminCookie("aal1")));
+  ok("admin without second factor: detail page also redirects", d.includes("/auth/mfa"), d);
+  d = await dest(await get("/admin/clients", adminCookie("aal1")));
+  ok("admin without second factor: client directory also redirects", d.includes("/auth/mfa"), d);
+  r = await get(`/admin/requests/${R1}/files/${A1}`, adminCookie("aal1"));
+  ok("admin without second factor: photo route refuses", r.status === 404, String(r.status));
+  ok("admin without second factor: no admin data was read", (await dataReads()) === 0);
+  ok("admin without second factor: never got a signed link", (await log()).sign.length === 0);
+
+  // Session limits and the stamp. The proxy ends the session before any page code runs.
+  const expectEnded = async (name, cookie, { cleared = true } = {}) => {
+    await reset();
+    const x = await get("/admin/requests", cookie);
+    const to = await dest(x);
+    ok(`${name}: sent to sign in again`, path(to) === "/login" && to.includes("reason=session"), `${x.status} ${to}`);
+    if (cleared) ok(`${name}: the stamp cookie is cleared`, (x.headers.getSetCookie?.() || []).some((c) => /^olu_session=;/.test(c) || (/^olu_session=/.test(c) && /Max-Age=0|Expires=Thu, 01 Jan 1970/i.test(c))), JSON.stringify(x.headers.getSetCookie?.()));
+    if (cleared) ok(`${name}: the Supabase session cookie is cleared too`, (x.headers.getSetCookie?.() || []).some((c) => /^sb-127-auth-token/.test(c) && /Max-Age=0/i.test(c)), JSON.stringify(x.headers.getSetCookie?.()));
+    ok(`${name}: no admin data was read`, (await dataReads()) === 0);
+  };
+  await expectEnded("no stamp at all", adminCookie("aal2", null));
+  await expectEnded("idle for 31 minutes", adminCookie("aal2", stamp("admin", NOW() - 3600, NOW() - 31 * 60)));
+  await expectEnded("signed in 9 hours ago", adminCookie("aal2", stamp("admin", NOW() - 9 * 3600, NOW() - 20)));
+  const forged = stamp("admin", NOW() - 600, NOW() - 30).replace(/.$/, (c) => (c === "0" ? "1" : "0"));
+  await expectEnded("forged signature", adminCookie("aal2", forged));
+  // A valid stamp for another role is refused by the page guard (the proxy cannot know the database role).
+  await expectEnded("a client's stamp on an admin account (role changed since sign-in)", adminCookie("aal2", stamp("client", NOW() - 600, NOW() - 30)), { cleared: false });
+  await expectEnded("idle for 16 minutes 30 seconds (15 plus the one-minute allowance)", adminCookie("aal2", stamp("admin", NOW() - 1800, NOW() - (16 * 60 + 30))));
+  await expectEnded("signed in 61 minutes ago", adminCookie("aal2", stamp("admin", NOW() - 61 * 60, NOW() - 20)));
+  r = await get("/admin/requests", adminCookie("aal2", stamp("admin", NOW() - 55 * 60, NOW() - (15 * 60 + 30))));
+  ok("just inside both limits (55 min old, idle 15 min 30 s): still allowed", r.status === 200, String(r.status));
+
+  // Activity is recorded, but not on every request.
+  r = await get("/admin/requests", adminCookie("aal2", stamp("admin", NOW() - 600, NOW() - 120)));
+  const touched = stampSet(r);
+  ok("a request after two quiet minutes refreshes the stamp", r.status === 200 && Boolean(touched) && /HttpOnly/i.test(touched) && /SameSite=lax/i.test(touched), touched);
+  r = await get("/admin/requests", adminCookie("aal2", stamp("admin", NOW() - 600, NOW() - 10)));
+  ok("a request ten seconds after the last does not rewrite it", r.status === 200 && !stampSet(r));
+
+  // Outside the staff area, a client without a stamp is left alone; at the admin door the session ends.
+  r = await get("/dashboard", cookieFor(CLIENT, "client@x.test", "aal1"));
+  ok("a client with no stamp still reaches their dashboard", r.status === 200, String(r.status));
+  d = await dest(await get("/admin/requests", cookieFor(CLIENT, "client@x.test", "aal1")));
+  ok("a session with no stamp is ended at the admin door", d.includes("reason=session"), d);
+  r = await get("/admin/requests", clientC); t = await r.text();
+  ok("a client with a client stamp still gets the plain not-found page", /could not be found|404/i.test(t) && !t.includes("Olutech admin"));
+
+  // Role routing on the sign-in page for someone who is already signed in.
+  d = await dest(await get("/login", adminCookie("aal2")));
+  ok("signed-in admin on /login goes straight to /admin", path(d) === "/admin", d);
+  d = await dest(await get("/login", adminCookie("aal1")));
+  ok("signed-in admin without second factor goes to the authenticator step, then /admin", d.includes("/auth/mfa?next=%2Fadmin"), d);
+  d = await dest(await get("/login?next=%2Frequest", adminCookie("aal2")));
+  ok("a stated destination is kept for an admin", path(d) === "/request", d);
+  d = await dest(await get("/login", clientC));
+  ok("signed-in client on /login goes to /dashboard", path(d) === "/dashboard", d);
+  d = await dest(await get("/login", cookieFor(CONTRIB, "c@x.test", "aal1") + "; " + stamp("contributor", NOW() - 600, NOW() - 30)));
+  ok("a contributor also goes through the authenticator step", d.includes("/auth/mfa?next=%2Fdashboard"), d);
+  r = await get("/login?reason=session&next=%2Fadmin", adminCookie("aal2", stamp("client", NOW() - 600, NOW() - 30)));
+  t = await r.text();
+  ok("after a refused session the sign-in form is shown, not skipped (no redirect loop)", r.status === 200 && plain(t).includes("Your session ended to keep the account safe") && plain(t).includes("Continue with Google"), plain(t).slice(0, 160));
+  r = await get("/login?reason=session"); t = await r.text();
+  ok("the sign-in page explains a session that ended", r.status === 200 && plain(t).includes("Your session ended to keep the account safe"));
+
+  // The authenticator page.
+  d = await dest(await get("/auth/mfa"));
+  ok("authenticator page: signed out goes to sign in", path(d) === "/login", d);
+  r = await get("/auth/mfa?next=%2Fadmin", adminCookie("aal1")); t = await r.text();
+  ok("authenticator page: first-time admin sees the set-up", r.status === 200 && plain(t).includes("Set up your authenticator") && plain(t).includes("Set up my authenticator"), plain(t).slice(0, 200));
+  r = await get("/auth/mfa?next=%2Fadmin", adminCookie("aal1", stamp("admin", NOW() - 600, NOW() - 30), ADMIN2)); t = await r.text();
+  ok("authenticator page: admin with an authenticator is asked for the code", r.status === 200 && plain(t).includes("Enter your code") && t.includes("f0f0f0f0-0000-4000-8000-000000000001") && /autocomplete="one-time-code"/i.test(t), plain(t).slice(0, 200));
+  d = await dest(await get("/auth/mfa?next=%2Fadmin", adminCookie("aal2")));
+  ok("authenticator page: already passed, goes on to /admin", path(d) === "/admin", d);
+  r = await get("/auth/mfa?add=1", adminCookie("aal2")); t = await r.text();
+  ok("authenticator page: a second device can be added once signed in with the first", r.status === 200 && plain(t).includes("Add a second device"), plain(t).slice(0, 160));
+  d = await dest(await get("/auth/mfa", clientC));
+  ok("authenticator page: a client has no such step", path(d) === "/dashboard", d);
+  d = await dest(await get("/auth/mfa?next=https%3A%2F%2Fevil.example", adminCookie("aal2")));
+  ok("authenticator page: an outside destination is ignored", path(d) === "/admin" && !d.includes("evil.example"), d);
+}
+
+// ---- the staff session clock (/auth/session) used by the "Are you still there?" and code prompts
+{
+  const post = (c, origin = "http://localhost:3000") => fetch(BASE + "/auth/session", { method: "POST", headers: { cookie: c, origin }, redirect: "manual" });
+  const clockOf = async (res) => (await res.json()).clock;
+  let x = await get("/auth/session", adminCookie("aal2", stamp("admin", NOW() - 600, NOW() - 30)));
+  let j = await x.json();
+  ok("session clock: a live admin session gets the times", x.status === 200 && j.state === "ok" && j.clock.idleSeconds === 900 && j.clock.idleWarnSeconds === 840 && j.clock.absoluteSeconds === 3600 && j.clock.stepUpLeadSeconds === 600, JSON.stringify(j));
+  ok("session clock: carries the server time and the stamp's times", Math.abs(j.clock.now - NOW()) < 5 && Math.abs(j.clock.started - (NOW() - 600)) < 5 && Math.abs(j.clock.seen - (NOW() - 30)) < 5);
+  ok("session clock: never cached", (x.headers.get("cache-control") || "").includes("no-store"));
+  x = await get("/auth/session"); ok("session clock: signed out gets 401", x.status === 401);
+  x = await get("/auth/session", clientC); ok("session clock: a client gets 403, so the page stays silent and never signs them out", x.status === 403 && (await x.json()).state === "not_staff");
+  x = await get("/auth/session", adminCookie("aal1")); ok("session clock: a Google-only admin gets 401", x.status === 401);
+  x = await get("/auth/session", adminCookie("aal2", stamp("admin", NOW() - 4000, NOW() - 10))); ok("session clock: past the hour gets 401", x.status === 401);
+  x = await get("/auth/session", adminCookie("aal2", stamp("admin", NOW() - 600, NOW() - 1200))); ok("session clock: past the idle limit gets 401", x.status === 401);
+
+  x = await post(adminCookie("aal2", stamp("admin", NOW() - 600, NOW() - 400)));
+  j = await x.json(); const set = (x.headers.getSetCookie?.() || []).find((c) => c.startsWith("olu_session="));
+  ok("report activity: moves last-seen to now, keeps the sign-in time", x.status === 200 && j.state === "ok" && Math.abs(j.clock.seen - NOW()) < 5 && Math.abs(j.clock.started - (NOW() - 600)) < 5, JSON.stringify(j));
+  ok("report activity: rewrites the signed stamp cookie (httpOnly)", Boolean(set) && /HttpOnly/i.test(set));
+  x = await post(adminCookie("aal2", stamp("admin", NOW() - 600, NOW() - 400)), "https://evil.example"); ok("report activity: another site's origin is refused", x.status === 403);
+  x = await fetch(BASE + "/auth/session", { method: "POST", headers: { cookie: adminCookie("aal2") }, redirect: "manual" }); ok("report activity: a request with no origin is refused", x.status === 403);
+  x = await post(adminCookie("aal2", stamp("admin", NOW() - 4000, NOW() - 10))); ok("report activity cannot revive a session past the hour", x.status === 401);
+  x = await post(clientC); ok("report activity: a client cannot use it (403)", x.status === 403);
+  // Reporting activity must never start a new hour: only the authenticator code does.
+  x = await post(adminCookie("aal2", stamp("admin", NOW() - 3500, NOW() - 20)));
+  ok("report activity does not extend the hour", x.status === 200 && Math.abs((await clockOf(x)).started - (NOW() - 3500)) < 5);
+}
+
+// ---- the scheduled request-closing job (migration 0011): guarded, and in dry-run mode by default
+{
+  const job = (headers = {}, method = "POST") => fetch(`${BASE}/api/cron/retention-sweep`, { method, headers });
+  const AUTH = { authorization: "Bearer e2e-cron-secret-0123456789" };
+  ok("retention job: no secret is refused", (await job()).status === 401);
+  ok("retention job: a wrong secret is refused", (await job({ authorization: "Bearer nope" })).status === 401);
+  ok("retention job: the secret without 'Bearer' is refused", (await job({ authorization: "e2e-cron-secret-0123456789" })).status === 401);
+  ok("retention job: GET is guarded the same way", (await job({}, "GET")).status === 401);
+  await reset();
+  const x = await job(AUTH); const body = await x.text(); const j = JSON.parse(body); const l = await log();
+  ok("retention job: with the secret it runs, and without RETENTION_DRY_RUN=false it is a dry run", x.status === 200 && j.dryRun === true && j.failed === false, body);
+  ok("retention job: it counted the two due requests and the one spam", j.due === 2 && j.spam === 1, body);
+  ok("retention job: a dry run emails, marks and deletes nothing", j.notified === 0 && j.deleted === 0 && !l.rpc.some((c) => c.name === "retention_delete_request" || c.name === "retention_mark_notified"), JSON.stringify(l.rpc.map((c) => c.name)));
+  ok("retention job: the report holds counts only, no name or address", !/someone|spammer|@x\.test/i.test(body), body);
+  ok("retention job: it never touched storage in a dry run", l.store.length === 0 && !l.rest.some((c) => c.table === "requests" && c.method === "DELETE"));
+}
+
+// ---- one-page navigation: anchors on the home page, old addresses redirect
+{
+  let x = await get("/about"); ok("/about redirects permanently to /#about", x.status === 308 && (x.headers.get("location") || "").endsWith("/#about"), `${x.status} ${x.headers.get("location")}`);
+  x = await get("/how-we-work"); ok("/how-we-work redirects permanently to /#how-it-works", x.status === 308 && (x.headers.get("location") || "").endsWith("/#how-it-works"), `${x.status} ${x.headers.get("location")}`);
+  x = await get("/"); const home = await x.text();
+  ok("home page: menu links are anchors that work from any page", ["/#services", "/#how-it-works", "/#about", "/#faq"].every((h) => home.includes(`href="${h}"`)) && home.includes('href="/portfolio"'));
+  ok("home page: every anchor target exists", ["services", "how-it-works", "about", "faq"].every((id) => home.includes(`id="${id}"`)));
+  x = await get("/services"); const svc = await x.text();
+  ok("an inner page's menu also leads back to the home sections", x.status === 200 && svc.includes('href="/#services"') && svc.includes('href="/#about"'));
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

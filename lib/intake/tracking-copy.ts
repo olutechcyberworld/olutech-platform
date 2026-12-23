@@ -6,7 +6,7 @@ export const TRACK_COPY = {
   updated: "Last update",
   service: "About",
   notFound:
-    "We could not find a request for this link. Please use the link from your email exactly as it was sent, or contact us on WhatsApp.",
+    "We could not find a request for this link. It may have been closed: a request that does not become an order is deleted after 7 days. Otherwise, please use the link from your email exactly as it was sent, or contact us on WhatsApp.",
   rateLimited: "Too many visits from your network. Please try again in a little while.",
   unavailable: "This page is not available right now. Please try again in a few minutes.",
   steps: {

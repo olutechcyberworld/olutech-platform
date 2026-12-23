@@ -9,7 +9,7 @@ status=0
 echo "== logic and server tests"
 NODE_OPTIONS=--conditions=react-server npx tsx --tsconfig tsconfig.test.json --test \
   tests/intake-units.test.ts tests/intake-handlers.test.ts tests/intake-client-flow.test.ts \
-  tests/intake-tracking.test.tsx tests/email-providers.test.ts tests/admin-desk.test.ts tests/admin-clients.test.ts tests/netlify-sweep.test.ts tests/site-youtube.test.ts tests/portfolio-units.test.ts tests/portfolio-pipeline.test.ts tests/portfolio-guards.test.ts tests/portfolio-watermark.test.ts tests/portfolio-publish.test.ts tests/portfolio-sweep.test.ts tests/netlify-portfolio-sweep.test.ts tests/site-catalogue.test.ts || status=1
+  tests/intake-tracking.test.tsx tests/email-providers.test.ts tests/admin-desk.test.ts tests/admin-clients.test.ts tests/netlify-sweep.test.ts tests/site-youtube.test.ts tests/portfolio-units.test.ts tests/portfolio-pipeline.test.ts tests/portfolio-guards.test.ts tests/portfolio-watermark.test.ts tests/portfolio-publish.test.ts tests/portfolio-sweep.test.ts tests/netlify-portfolio-sweep.test.ts tests/site-catalogue.test.ts tests/auth-policy.test.ts tests/site-nav.test.ts tests/session-timing.test.ts tests/retention-sweep.test.ts tests/netlify-retention-sweep.test.ts || status=1
 
 echo "== page card tests"
 npx tsx --tsconfig tsconfig.test.json --test tests/intake-track-card.test.tsx || status=1

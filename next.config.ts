@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/privacy", destination: "/schedule#privacy", permanent: true },
       { source: "/terms", destination: "/schedule#service-terms", permanent: true },
+      // About and How we work are sections of the home page now.
+      { source: "/about", destination: "/#about", permanent: true },
+      { source: "/how-we-work", destination: "/#how-it-works", permanent: true },
     ];
   },
   turbopack: {

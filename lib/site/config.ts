@@ -31,12 +31,20 @@ export const CONTACT = {
   support: "support@olutechworld.com",
 } as const;
 
-export const NAV = [
-  { href: "/services", label: "Services" },
+/**
+ * The menu. An item with a `section` is an anchor on the home page (written /#id so
+ * it works from any page: on the home page it scrolls, elsewhere it goes home and
+ * then scrolls). An item without one is a page of its own. The section ids must
+ * exist on the home page; tests/site-nav.test.ts checks that.
+ */
+export type NavItem = { href: string; label: string; section?: string };
+export const NAV: readonly NavItem[] = [
+  { href: "/#services", label: "Services", section: "services" },
+  { href: "/#how-it-works", label: "How it works", section: "how-it-works" },
   { href: "/portfolio", label: "Portfolio" },
-  { href: "/how-we-work", label: "How we work" },
-  { href: "/about", label: "About" },
-] as const;
+  { href: "/#about", label: "About", section: "about" },
+  { href: "/#faq", label: "Questions", section: "faq" },
+];
 
 /** Where the privacy and terms wording for this service lives. */
 export const SCHEDULE_PATH = "/schedule";

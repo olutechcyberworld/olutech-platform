@@ -1,8 +1,9 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin/queries";
-import { getCurrentUser, type CurrentUser } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
+import { checkStaff } from "@/lib/auth/staff";
+import type { CurrentUser } from "@/lib/auth/dal";
+import type { createClient } from "@/lib/supabase/server";
 
 export type AdminContext = {
   user: CurrentUser;
@@ -13,15 +14,22 @@ export type AdminContext = {
 /**
  * For pages. Signed-out visitors go to sign-in; a signed-in person who is not
  * the admin gets an ordinary "not found" page, so the area does not announce
- * itself. The answer comes from the database (is_admin), not from anything
- * the browser sent. Call this inside every page, next to the data.
+ * itself; an admin who has not yet passed the authenticator step is sent to it; an
+ * admin whose session has run out is sent to sign in again. The answer comes from the
+ * database (profiles.role and is_admin), not from anything the browser sent. Call this
+ * inside every page, next to the data.
  */
 export async function requireAdmin(returnTo = "/admin/requests"): Promise<AdminContext> {
-  const user = await getCurrentUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
-  const db = await createClient();
-  if (!(await isAdmin(db))) notFound();
-  return { user, db };
+  const check = await checkStaff(["admin"]);
+  if (!check.ok) {
+    const back = encodeURIComponent(returnTo);
+    if (check.reason === "signed_out") redirect(`/login?next=${back}`);
+    if (check.reason === "mfa") redirect(`/auth/mfa?next=${back}`);
+    if (check.reason === "session") redirect(`/login?reason=session&next=${back}`);
+    notFound();
+  }
+  if (!(await isAdmin(check.db))) notFound();
+  return { user: check.user, db: check.db };
 }
 
 /**
@@ -30,8 +38,7 @@ export async function requireAdmin(returnTo = "/admin/requests"): Promise<AdminC
  * refuses.
  */
 export async function getAdminContext(): Promise<AdminContext | null> {
-  const user = await getCurrentUser();
-  if (!user) return null;
-  const db = await createClient();
-  return (await isAdmin(db)) ? { user, db } : null;
+  const check = await checkStaff(["admin"]);
+  if (!check.ok) return null;
+  return (await isAdmin(check.db)) ? { user: check.user, db: check.db } : null;
 }

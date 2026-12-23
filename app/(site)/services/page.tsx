@@ -156,7 +156,7 @@ export default function ServicesPage() {
           </p>
           <div className="actions">
             <PrimaryLink href="/request">Start a request</PrimaryLink>
-            <SecondaryLink href="/how-we-work">How we work</SecondaryLink>
+            <SecondaryLink href="/#how-it-works">How it works</SecondaryLink>
             <WhatsAppButton />
           </div>
         </div>

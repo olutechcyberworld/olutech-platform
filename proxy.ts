@@ -11,5 +11,5 @@ export async function proxy(request: NextRequest) {
 // signed-out visitors; the admin check itself is repeated inside every admin
 // page, action and route handler (lib/auth/admin.ts).
 export const config = {
-  matcher: ["/login", "/auth/:path*", "/dashboard/:path*", "/admin/:path*"],
+  matcher: ["/login", "/auth/:path*", "/dashboard/:path*", "/admin/:path*", "/contributor/:path*"],
 };

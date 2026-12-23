@@ -1,4 +1,4 @@
-const DEFAULT_PATH = "/dashboard";
+export const DEFAULT_PATH = "/dashboard";
 // Never send people back into the sign-in machinery itself.
 const BLOCKED_PREFIXES = ["/auth", "/login"];
 

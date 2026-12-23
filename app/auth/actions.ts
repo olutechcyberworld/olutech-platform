@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSiteUrl, getSupabaseUrl } from "@/lib/env";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { NEXT_COOKIE } from "@/lib/auth/constants";
+import { STAMP_COOKIE } from "@/lib/auth/stamp";
 
 // The post-sign-in destination travels in a short-lived cookie (NEXT_COOKIE), so
 // the redirect URL given to Supabase is always exactly "<site>/auth/callback",
@@ -44,5 +45,6 @@ export async function signOut() {
   const supabase = await createClient();
   // "local" ends this device's session only; other devices stay signed in.
   await supabase.auth.signOut({ scope: "local" });
+  (await cookies()).delete(STAMP_COOKIE);
   redirect("/");
 }
